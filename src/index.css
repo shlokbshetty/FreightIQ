@@ -8,51 +8,57 @@
 
 :root {
   /* Core palette — hull steel + harbour water */
-  --water:          #0d1117;
-  --hull:           #1c2127;
-  --deck:           #252c36;
-  --deck-raised:    #2e3744;
-  --rule:           rgba(255,255,255,0.07);
-  --rule-strong:    rgba(255,255,255,0.14);
+  --water: #0d1117;
+  --hull: #1c2127;
+  --deck: #252c36;
+  --deck-raised: #2e3744;
+  --rule: rgba(255, 255, 255, 0.07);
+  --rule-strong: rgba(255, 255, 255, 0.14);
 
   /* Accent — oxidised copper, one use per page */
-  --copper:         #c87941;
-  --copper-dim:     rgba(200,121,65,0.15);
-  --copper-rule:    rgba(200,121,65,0.35);
+  --copper: #c87941;
+  --copper-dim: rgba(200, 121, 65, 0.15);
+  --copper-rule: rgba(200, 121, 65, 0.35);
 
   /* Signal colours */
-  --sig-green:      #3ddc84;
-  --sig-green-dim:  rgba(61,220,132,0.12);
-  --sig-amber:      #f0a500;
-  --sig-amber-dim:  rgba(240,165,0,0.12);
-  --sig-red:        #e05c5c;
-  --sig-red-dim:    rgba(224,92,92,0.12);
-  --sig-blue:       #5b9cf6;
-  --sig-blue-dim:   rgba(91,156,246,0.12);
+  --sig-green: #3ddc84;
+  --sig-green-dim: rgba(61, 220, 132, 0.12);
+  --sig-amber: #f0a500;
+  --sig-amber-dim: rgba(240, 165, 0, 0.12);
+  --sig-red: #e05c5c;
+  --sig-red-dim: rgba(224, 92, 92, 0.12);
+  --sig-blue: #5b9cf6;
+  --sig-blue-dim: rgba(91, 156, 246, 0.12);
 
   /* Text */
-  --chalk:          #e8edf2;
-  --chalk-dim:      #9aa3b0;
-  --chalk-faint:    #4a5568;
+  --chalk: #e8edf2;
+  --chalk-dim: #9aa3b0;
+  --chalk-faint: #4a5568;
 
   /* Sidebar */
-  --sidebar-w:      220px;
-  --sidebar-w-col:  56px;
+  --sidebar-w: 220px;
+  --sidebar-w-col: 56px;
 
   /* Spacing & shape */
-  --radius:         4px;
-  --radius-sm:      2px;
-  --radius-lg:      6px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --radius: 4px;
+  --radius-sm: 2px;
+  --radius-lg: 6px;
 
   /* Type */
-  --font-display:   'DM Serif Display', Georgia, serif;
-  --font-ui:        'IBM Plex Sans', system-ui, sans-serif;
-  --font-mono:      'IBM Plex Mono', 'Courier New', monospace;
+  --font-display: 'DM Serif Display', Georgia, serif;
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
 
-  --transition:     0.15s ease;
+  --transition: 0.15s ease;
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-out-expo:  cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* =========================================================
@@ -64,48 +70,56 @@
    in particular came out at 2.3:1, which carries most of the labels, captions
    and card titles in the app.
    ========================================================= */
-[data-theme="light"] {
+[data-theme='light'] {
   /* Surfaces — reversed: light sky → white cards */
-  --water:          #f0f4f8;
-  --hull:           #ffffff;
-  --deck:           #f5f7fa;
-  --deck-raised:    #eaecf0;
-  --rule:           rgba(0,0,0,0.07);
-  --rule-strong:    rgba(0,0,0,0.14);
+  --water: #f0f4f8;
+  --hull: #ffffff;
+  --deck: #f5f7fa;
+  --deck-raised: #eaecf0;
+  --rule: rgba(0, 0, 0, 0.07);
+  --rule-strong: rgba(0, 0, 0, 0.14);
 
   /* Copper stays — it's the brand accent */
-  --copper:         #9d5d2b;   /* was #b06a32, 3.8:1 */
-  --copper-dim:     rgba(157,93,43,0.14);
-  --copper-rule:    rgba(157,93,43,0.35);
+  --copper: #9d5d2b; /* was #b06a32, 3.8:1 */
+  --copper-dim: rgba(157, 93, 43, 0.14);
+  --copper-rule: rgba(157, 93, 43, 0.35);
 
   /* Signal colours — slightly deeper for contrast on white */
-  --sig-green:      #127a46;   /* was #1a9e5c, 3.1:1 */
-  --sig-green-dim:  rgba(18,122,70,0.12);
-  --sig-amber:      #96620a;   /* was #c47f00, 3.0:1 */
-  --sig-amber-dim:  rgba(150,98,10,0.12);
-  --sig-red:        #c0392b;
-  --sig-red-dim:    rgba(192,57,43,0.10);
-  --sig-blue:       #2563eb;
-  --sig-blue-dim:   rgba(37,99,235,0.10);
+  --sig-green: #127a46; /* was #1a9e5c, 3.1:1 */
+  --sig-green-dim: rgba(18, 122, 70, 0.12);
+  --sig-amber: #96620a; /* was #c47f00, 3.0:1 */
+  --sig-amber-dim: rgba(150, 98, 10, 0.12);
+  --sig-red: #c0392b;
+  --sig-red-dim: rgba(192, 57, 43, 0.1);
+  --sig-blue: #2563eb;
+  --sig-blue-dim: rgba(37, 99, 235, 0.1);
 
   /* Text — dark ink on light paper */
-  --chalk:          #111827;
-  --chalk-dim:      #4b5563;
-  --chalk-faint:    #646c7a;   /* was #9ca3af, 2.3:1 — unreadable */
+  --chalk: #111827;
+  --chalk-dim: #4b5563;
+  --chalk-faint: #646c7a; /* was #9ca3af, 2.3:1 — unreadable */
 }
 
 /* Smooth transition when switching theme */
 html {
-  transition: background-color 0.25s ease, color 0.25s ease;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
 }
-
 
 /* =========================================================
    Reset
    ========================================================= */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
-html, body {
+html,
+body {
   height: 100%;
   background: var(--water);
   color: var(--chalk);
@@ -115,27 +129,73 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-#root { height: 100%; display: flex; }
-a { color: inherit; text-decoration: none; }
+#root {
+  height: 100%;
+  display: flex;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
 
 /* =========================================================
    Scrollbar — minimal
    ========================================================= */
-::-webkit-scrollbar { width: 4px; height: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--rule-strong); border-radius: 99px; }
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--rule-strong);
+  border-radius: 99px;
+}
 
 /* =========================================================
    Typography
    ========================================================= */
-.display { font-family: var(--font-display); font-size: 2.25rem; font-weight: 400; line-height: 1.15; color: var(--chalk); }
-.display-sm { font-family: var(--font-display); font-size: 1.5rem; font-weight: 400; line-height: 1.2; }
+.display {
+  font-family: var(--font-display);
+  font-size: 2.25rem;
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--chalk);
+}
+.display-sm {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
 
-h1 { font-family: var(--font-ui); font-size: 1.1rem; font-weight: 600; color: var(--chalk); }
-h2 { font-family: var(--font-ui); font-size: 0.95rem; font-weight: 600; color: var(--chalk); }
-h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: var(--chalk); }
+h1 {
+  font-family: var(--font-ui);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--chalk);
+}
+h2 {
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--chalk);
+}
+h3 {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--chalk);
+}
 
-.mono { font-family: var(--font-mono); }
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+table {
+  font-variant-numeric: tabular-nums;
+}
 
 /* Section label — weight-based, not all-caps */
 .section-label {
@@ -149,15 +209,35 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
 /* =========================================================
    Layout
    ========================================================= */
-.flex { display: flex; }
-.flex-col { display: flex; flex-direction: column; }
-.items-center { align-items: center; }
-.justify-between { justify-content: space-between; }
-.gap-2 { gap: 0.5rem; }
-.gap-3 { gap: 0.75rem; }
-.gap-4 { gap: 1rem; }
-.gap-6 { gap: 1.5rem; }
-.flex-1 { flex: 1; min-width: 0; }
+.flex {
+  display: flex;
+}
+.flex-col {
+  display: flex;
+  flex-direction: column;
+}
+.items-center {
+  align-items: center;
+}
+.justify-between {
+  justify-content: space-between;
+}
+.gap-2 {
+  gap: 0.5rem;
+}
+.gap-3 {
+  gap: 0.75rem;
+}
+.gap-4 {
+  gap: 1rem;
+}
+.gap-6 {
+  gap: 1.5rem;
+}
+.flex-1 {
+  flex: 1;
+  min-width: 0;
+}
 
 /* =========================================================
    Panel — ruled, no shadow, no rounded card aesthetic
@@ -216,11 +296,26 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
   font-family: var(--font-ui);
 }
 
-.badge-green  { background: var(--sig-green-dim);  color: var(--sig-green); }
-.badge-amber  { background: var(--sig-amber-dim);  color: var(--sig-amber); }
-.badge-red    { background: var(--sig-red-dim);    color: var(--sig-red);   }
-.badge-blue   { background: var(--sig-blue-dim);   color: var(--sig-blue);  }
-.badge-muted  { background: var(--rule);           color: var(--chalk-dim); }
+.badge-green {
+  background: var(--sig-green-dim);
+  color: var(--sig-green);
+}
+.badge-amber {
+  background: var(--sig-amber-dim);
+  color: var(--sig-amber);
+}
+.badge-red {
+  background: var(--sig-red-dim);
+  color: var(--sig-red);
+}
+.badge-blue {
+  background: var(--sig-blue-dim);
+  color: var(--sig-blue);
+}
+.badge-muted {
+  background: var(--rule);
+  color: var(--chalk-dim);
+}
 
 /* Signal dot */
 .dot {
@@ -230,9 +325,15 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
   border-radius: 50%;
   flex-shrink: 0;
 }
-.dot-green { background: var(--sig-green); }
-.dot-amber { background: var(--sig-amber); }
-.dot-red   { background: var(--sig-red);   }
+.dot-green {
+  background: var(--sig-green);
+}
+.dot-amber {
+  background: var(--sig-amber);
+}
+.dot-red {
+  background: var(--sig-red);
+}
 
 /* =========================================================
    Buttons — restrained
@@ -248,7 +349,9 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
   font-family: var(--font-ui);
   cursor: pointer;
   border: none;
-  transition: background var(--transition), color var(--transition);
+  transition:
+    background var(--transition),
+    color var(--transition);
   white-space: nowrap;
 }
 
@@ -256,14 +359,19 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
   background: var(--copper);
   color: #fff;
 }
-.btn-primary:hover { background: #b8693a; }
+.btn-primary:hover {
+  background: #b8693a;
+}
 
 .btn-ghost {
   background: transparent;
   color: var(--chalk-dim);
   border: 1px solid var(--rule-strong);
 }
-.btn-ghost:hover { background: var(--deck); color: var(--chalk); }
+.btn-ghost:hover {
+  background: var(--deck);
+  color: var(--chalk);
+}
 
 .btn-active {
   background: var(--deck-raised);
@@ -274,7 +382,8 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
 /* =========================================================
    Inputs
    ========================================================= */
-.select, .input {
+.select,
+.input {
   background: var(--deck);
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
@@ -286,8 +395,13 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
   width: 100%;
   transition: border-color var(--transition);
 }
-.select:focus, .input:focus { border-color: var(--copper); }
-.select option { background: var(--deck); }
+.select:focus,
+.input:focus {
+  border-color: var(--copper);
+}
+.select option {
+  background: var(--deck);
+}
 
 .label {
   font-size: 0.68rem;
@@ -301,16 +415,40 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
 /* =========================================================
    Ruled divider
    ========================================================= */
-.divider { height: 1px; background: var(--rule); margin: 0.75rem 0; }
+.divider {
+  height: 1px;
+  background: var(--rule);
+  margin: 0.75rem 0;
+}
 
 /* =========================================================
    Page structure
    ========================================================= */
-.page { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
-.page-header { padding: 1.25rem 1.5rem 0; flex-shrink: 0; }
-.page-header h1 { font-size: 1rem; font-weight: 600; }
-.page-header p  { font-size: 0.75rem; color: var(--chalk-dim); margin-top: 0.15rem; }
-.page-content { flex: 1; overflow-y: auto; padding: 1.25rem 1.5rem 1.5rem; }
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+.page-header {
+  padding: 1.25rem 1.5rem 0;
+  flex-shrink: 0;
+}
+.page-header h1 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.page-header p {
+  font-size: 0.75rem;
+  color: var(--chalk-dim);
+  margin-top: 0.15rem;
+}
+.page-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.25rem 1.5rem 1.5rem;
+}
 
 /* =========================================================
    Stat / data display
@@ -332,41 +470,71 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
   letter-spacing: 0.02em;
 }
 
-.stat-delta { font-size: 0.72rem; font-weight: 500; margin-top: 0.4rem; font-family: var(--font-mono); }
-.stat-delta.up   { color: var(--sig-green); }
-.stat-delta.down { color: var(--sig-red); }
+.stat-delta {
+  font-size: 0.72rem;
+  font-weight: 500;
+  margin-top: 0.4rem;
+  font-family: var(--font-mono);
+}
+.stat-delta.up {
+  color: var(--sig-green);
+}
+.stat-delta.down {
+  color: var(--sig-red);
+}
 
 /* =========================================================
    Grid
    ========================================================= */
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
-.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+}
 
-@media (max-width: 1100px) { .grid-4 { grid-template-columns: repeat(2,1fr); } }
-@media (max-width: 700px)  { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) {
+  .grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .grid-2,
+  .grid-3,
+  .grid-4 {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* =========================================================
    Skeleton
    ========================================================= */
 .skeleton {
-  background: linear-gradient(90deg, var(--deck) 25%, var(--deck-raised) 50%, var(--deck) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+  background: var(--deck);
+  border: 1px solid var(--rule);
   border-radius: var(--radius);
 }
-@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 
 /* =========================================================
    Ticker
    ========================================================= */
-.ticker-wrap { overflow: hidden; white-space: nowrap; }
+.ticker-wrap {
+  overflow: hidden;
+  white-space: nowrap;
+}
 .ticker-inner {
   display: inline-flex;
   gap: 2rem;
-  animation: ticker-scroll 35s linear infinite;
 }
-@keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
 /* =========================================================
    Leaflet overrides — dark maritime
@@ -376,58 +544,90 @@ h3 { font-family: var(--font-ui); font-size: 0.85rem; font-weight: 600; color: v
   border-radius: var(--radius);
   font-family: var(--font-ui) !important;
 }
-.leaflet-tile-pane { filter: brightness(0.4) saturate(0.22) contrast(1.1); }
-[data-theme="light"] .leaflet-tile-pane { filter: none; }
+.leaflet-tile-pane {
+  filter: brightness(0.4) saturate(0.22) contrast(1.1);
+}
+[data-theme='light'] .leaflet-tile-pane {
+  filter: none;
+}
 .leaflet-popup-content-wrapper {
   background: var(--hull) !important;
   border: 1px solid var(--rule-strong) !important;
   border-radius: var(--radius) !important;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.5) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
   padding: 0 !important;
 }
-.leaflet-popup-content { margin: 0 !important; min-width: 200px; }
-.leaflet-popup-tip { background: var(--hull) !important; }
+.leaflet-popup-content {
+  margin: 0 !important;
+  min-width: 200px;
+}
+.leaflet-popup-tip {
+  background: var(--hull) !important;
+}
 .leaflet-control-zoom a {
   background: var(--hull) !important;
   border-color: var(--rule-strong) !important;
   color: var(--chalk-dim) !important;
 }
-.leaflet-control-zoom a:hover { background: var(--deck) !important; color: var(--chalk) !important; }
+.leaflet-control-zoom a:hover {
+  background: var(--deck) !important;
+  color: var(--chalk) !important;
+}
 
 /* =========================================================
    Focus & Accessibility
    ========================================================= */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 9999;
+  padding: 0.5rem 0.9rem;
+  background: var(--copper);
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.8rem;
+  border-radius: var(--radius);
+}
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+}
+
 :focus-visible {
   outline: 2px solid var(--copper);
   outline-offset: 2px;
 }
 
-/* =========================================================
-   Animations & Micro-interactions
-   ========================================================= */
-.animate-fade-in {
-  animation: fadeIn 0.3s var(--ease-out-quart) forwards;
-}
-
-.animate-slide-up {
-  animation: slideUp 0.35s var(--ease-out-quart) forwards;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after {
+  *,
+  ::before,
+  ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
+@media print {
+  .sidebar,
+  .app-header,
+  .no-print,
+  .onboarding-banner {
+    display: none !important;
+  }
+  .app-shell,
+  .app-shell__main,
+  .app-shell__content {
+    height: auto !important;
+    overflow: visible !important;
+    width: 100% !important;
+    background: #fff !important;
+    color: #111827 !important;
+  }
+  .card,
+  .panel {
+    break-inside: avoid;
+    border-color: #d1d5db !important;
+  }
+}
