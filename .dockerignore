@@ -1,0 +1,25 @@
+.git
+.github
+.gitignore
+.run-logs
+.venv
+.vscode
+__pycache__
+.pytest_cache
+.hypothesis
+node_modules
+dist
+dist-ssr
+backend/.venv
+backend/data/cache*.db*
+backend/models/*.pkl
+data/Old*
+data/Ship_Performance_Dataset.csv
+data/World Port Index WPI.csv
+data/WPI_Explanation_of_Data_Fields.pdf
+data/historical
+reports
+docs
+.env
+.env.*
+!.env.example
