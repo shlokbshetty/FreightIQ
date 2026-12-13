@@ -1,0 +1,74 @@
+name: Main Verification & Smoke Test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  main-smoke:
+    name: Main Build, Tests & Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: '3.12'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --frozen --group dev
+
+      - name: Run frontend tests
+        run: npm test
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Train offline SARIMAX models
+        working-directory: backend
+        env:
+          FREIGHTIQ_OFFLINE: '1'
+        run: uv run python models/train.py --no-backtest
+
+      - name: Run backend test suite
+        working-directory: backend
+        run: uv run pytest -v
+
+      - name: Start API & preview server and run E2E smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          (
+            cd backend
+            FREIGHTIQ_OFFLINE=1 FREIGHTIQ_SCHEDULER_ENABLED=0 FREIGHTIQ_REFRESH_ON_STARTUP=0 \
+              uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+          ) > /tmp/freightiq-api.log 2>&1 &
+          API_PID=$!
+
+          npx vite preview --host 127.0.0.1 --port 5173 --strictPort > /tmp/freightiq-web.log 2>&1 &
+          WEB_PID=$!
+
+          cleanup() {
+            kill "$API_PID" "$WEB_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          node scripts/e2e-smoke.mjs --external
