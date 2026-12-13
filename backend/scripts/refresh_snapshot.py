@@ -20,7 +20,7 @@ import argparse
 import json
 import logging
 import sys
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
@@ -63,7 +63,7 @@ def export(conn, out: Path, days: int, provenance: str) -> dict:
         }
 
     payload = {
-        "generated_at": datetime.now(timezone.utc).date().isoformat(),
+        "generated_at": datetime.now(UTC).date().isoformat(),
         "provenance": provenance,
         "note": "Exported from the live ingestion cache by scripts/refresh_snapshot.py.",
         "schema": "columnar-v1",

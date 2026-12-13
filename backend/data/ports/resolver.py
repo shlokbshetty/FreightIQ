@@ -20,12 +20,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 
 from app.reference import VESSEL_SPECS
 from data.ports.schema import (
     Berth,
-    LighterageNode,
     berths_for_port,
     nodes_for_port,
     normalise_commodity,
@@ -54,7 +53,7 @@ MIN_COMFORT_HEADROOM_M = 0.5
 GOOD_FIT_MAX_HEADROOM_M = 2.5
 
 
-class Outcome(str, Enum):
+class Outcome(StrEnum):
     ACCEPT_ALL_TIDE = "ACCEPT_ALL_TIDE"
     ACCEPT_HIGH_TIDE_ONLY = "ACCEPT_HIGH_TIDE_ONLY"
     REJECT = "REJECT"
@@ -144,6 +143,7 @@ class BerthResolution:
 
 # ── Vessel geometry ───────────────────────────────────────────────────────────
 
+
 def laden_draft_at_class(vessel_class: str, cargo_tonnes: float) -> float:
     """Draft a ship of this class floats at on this parcel.
 
@@ -170,6 +170,7 @@ def _geometry(tonnage: float, loa_m: float | None, beam_m: float | None) -> tupl
 
 
 # ── Resolution ────────────────────────────────────────────────────────────────
+
 
 def _check(berth: Berth, commodity: str, draft: float, loa: float, beam: float) -> BerthCheck:
     base = dict(
@@ -267,8 +268,12 @@ def resolve_berth(
 
     if not berths:
         return BerthResolution(
-            port=port, commodity=commodity, vessel_draft_m=vessel_draft, tonnage=tonnage,
-            outcome=Outcome.REJECT, berth=None,
+            port=port,
+            commodity=commodity,
+            vessel_draft_m=vessel_draft,
+            tonnage=tonnage,
+            outcome=Outcome.REJECT,
+            berth=None,
             reason=f"No berth data for {port!r}",
         )
 
@@ -298,9 +303,15 @@ def resolve_berth(
         if berth.night_restricted:
             turnaround *= 1.15
         return BerthResolution(
-            port=port, commodity=commodity, vessel_draft_m=vessel_draft, tonnage=tonnage,
-            outcome=best.outcome, berth=berth, reason=best.reason,
-            checks=checks, turnaround_days=turnaround,
+            port=port,
+            commodity=commodity,
+            vessel_draft_m=vessel_draft,
+            tonnage=tonnage,
+            outcome=best.outcome,
+            berth=berth,
+            reason=best.reason,
+            checks=checks,
+            turnaround_days=turnaround,
         )
 
     # Nothing takes her as loaded.
@@ -311,14 +322,26 @@ def resolve_berth(
     reason = _rejection_reason(port, commodity, vessel_draft, loa, beam, checks, by_id)
 
     return BerthResolution(
-        port=port, commodity=commodity, vessel_draft_m=vessel_draft, tonnage=tonnage,
-        outcome=Outcome.REJECT, berth=None, reason=reason, checks=checks, lighterage=plan,
+        port=port,
+        commodity=commodity,
+        vessel_draft_m=vessel_draft,
+        tonnage=tonnage,
+        outcome=Outcome.REJECT,
+        berth=None,
+        reason=reason,
+        checks=checks,
+        lighterage=plan,
     )
 
 
 def _rejection_reason(
-    port: str, commodity: str, vessel_draft: float, loa: float, beam: float,
-    checks: list[BerthCheck], by_id: dict[str, Berth],
+    port: str,
+    commodity: str,
+    vessel_draft: float,
+    loa: float,
+    beam: float,
+    checks: list[BerthCheck],
+    by_id: dict[str, Berth],
 ) -> str:
     """Name the constraint that actually blocks her, in that order of finality.
 
@@ -339,10 +362,7 @@ def _rejection_reason(
                 f"LOA {loa:.0f} m exceeds every {commodity} berth at {port}; "
                 f"longest takes {longest:.0f} m. Length cannot be lightered away."
             )
-        return (
-            f"Beam {beam:.1f} m exceeds every {commodity} berth at {port}; "
-            f"widest takes {widest:.1f} m."
-        )
+        return f"Beam {beam:.1f} m exceeds every {commodity} berth at {port}; widest takes {widest:.1f} m."
 
     deepest = max(b.draft_max_on_tide_m for b in fits_geometry)
     return (
@@ -353,9 +373,15 @@ def _rejection_reason(
 
 # ── Lighterage ────────────────────────────────────────────────────────────────
 
+
 def _plan_lighterage(
-    port: str, commodity: str, vessel_draft: float, tonnage: float,
-    loa: float, beam: float, checks: list[BerthCheck],
+    port: str,
+    commodity: str,
+    vessel_draft: float,
+    tonnage: float,
+    loa: float,
+    beam: float,
+    checks: list[BerthCheck],
 ) -> LighteragePlan | None:
     """Cost the route via an anchorage when the ship cannot enter as loaded.
 
@@ -368,7 +394,9 @@ def _plan_lighterage(
         return None
 
     berths = {b.berth_id: b for b in berths_for_port(port)}
-    eligible = [b for b in berths.values() if b.handles(commodity) and loa <= b.loa_max_m and beam <= b.beam_max_m]
+    eligible = [
+        b for b in berths.values() if b.handles(commodity) and loa <= b.loa_max_m and beam <= b.beam_max_m
+    ]
     if not eligible:
         return None
 
@@ -395,15 +423,21 @@ def _plan_lighterage(
         # No anchorage deep enough to lie at while lightening.
         deepest = max(nodes, key=lambda n: n.max_draft_m)
         return LighteragePlan(
-            node_id=deepest.node_id, node_name=deepest.node_name,
-            tonnes_to_lighten=tonnes, barge_trips=0, added_days=0.0, cost_usd=0.0,
+            node_id=deepest.node_id,
+            node_name=deepest.node_name,
+            tonnes_to_lighten=tonnes,
+            barge_trips=0,
+            added_days=0.0,
+            cost_usd=0.0,
             resulting_draft_m=vessel_draft,
-            onward_berth_id=None, onward_outcome=Outcome.REJECT,
+            onward_berth_id=None,
+            onward_outcome=Outcome.REJECT,
             narrative=(
                 f"No anchorage serving {port} can take {vessel_draft:.1f} m; "
                 f"deepest is {deepest.node_name} at {deepest.max_draft_m:.1f} m."
             ),
-            source_url=deepest.source_url, source_date=deepest.source_date,
+            source_url=deepest.source_url,
+            source_date=deepest.source_date,
         )
 
     trips = math.ceil(tonnes / max(1, node.barge_capacity_t))
@@ -412,15 +446,21 @@ def _plan_lighterage(
     resulting = vessel_draft - (tonnes / tpc) / 100
 
     return LighteragePlan(
-        node_id=node.node_id, node_name=node.node_name,
-        tonnes_to_lighten=tonnes, barge_trips=trips, added_days=added_days,
-        cost_usd=cost, resulting_draft_m=resulting,
-        onward_berth_id=target.berth_id, onward_outcome=onward_outcome,
+        node_id=node.node_id,
+        node_name=node.node_name,
+        tonnes_to_lighten=tonnes,
+        barge_trips=trips,
+        added_days=added_days,
+        cost_usd=cost,
+        resulting_draft_m=resulting,
+        onward_berth_id=target.berth_id,
+        onward_outcome=onward_outcome,
         narrative=(
             f"{cls} arrives at {vessel_draft:.1f} m against {target.berth_name}'s "
             f"{target.draft_max_m:.1f} m. Lighten {tonnes:,.0f} T at {node.node_name} "
             f"over {trips} barge trip{'s' if trips != 1 else ''}, sail at "
             f"{resulting:.1f} m, then berth all tide."
         ),
-        source_url=node.source_url, source_date=node.source_date,
+        source_url=node.source_url,
+        source_date=node.source_date,
     )

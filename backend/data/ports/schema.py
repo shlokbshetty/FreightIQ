@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import csv
 import logging
-from dataclasses import dataclass, asdict, field
+from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
 
@@ -134,7 +134,7 @@ class LighterageNode:
 
 
 def _as_bool(value: str) -> bool:
-    return str(value).strip().lower() in {"1", "true", "yes", "y"}
+    return value.strip().lower() in {"1", "true", "yes", "y"}
 
 
 @lru_cache(maxsize=1)

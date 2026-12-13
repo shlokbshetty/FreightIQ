@@ -21,7 +21,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 BACKEND_ROOT = Path(__file__).resolve().parent
@@ -35,17 +35,25 @@ from models import project  # noqa: E402
 log = logging.getLogger("train")
 
 
-def train_one(conn, vessel_class: str, *, backtest: bool, folds: int) -> tuple[project.ProjectionBundle, dict]:
+def train_one(
+    conn, vessel_class: str, *, backtest: bool, folds: int
+) -> tuple[project.ProjectionBundle, dict]:
     frame = project.build_feature_frame(conn, vessel_class)
     log.info(
         "%s: %s rows, %s to %s",
-        vessel_class, len(frame), frame.index[0].date(), frame.index[-1].date(),
+        vessel_class,
+        len(frame),
+        frame.index[0].date(),
+        frame.index[-1].date(),
     )
 
     bundle = project.fit(frame, vessel_class)
     log.info(
         "%s: fitted order=%s AIC=%.1f on %s regressors (own driver %s excluded) %s",
-        vessel_class, bundle.order, bundle.aic, len(bundle.features),
+        vessel_class,
+        bundle.order,
+        bundle.aic,
+        len(bundle.features),
         project.OWN_DRIVER.get(vessel_class, "none"),
         "converged" if bundle.converged else "DID NOT CONVERGE",
     )
@@ -60,7 +68,11 @@ def train_one(conn, vessel_class: str, *, backtest: bool, folds: int) -> tuple[p
                 if s["mape"] is not None:
                     log.info(
                         "%s: %sd MAPE %.2f%%  RMSE %.3f  (%s folds)",
-                        vessel_class, horizon, s["mape"], s["rmse"], s["folds"],
+                        vessel_class,
+                        horizon,
+                        s["mape"],
+                        s["rmse"],
+                        s["folds"],
                     )
         except Exception as exc:  # noqa: BLE001 - a failed backtest is not a failed model
             log.warning("%s: backtest failed (%s); shipping the model without scores", vessel_class, exc)
@@ -100,9 +112,7 @@ def main() -> int:
     for vessel_class in args.classes:
         vessel_class = vessel_class.lower()
         try:
-            bundle, scores = train_one(
-                conn, vessel_class, backtest=not args.no_backtest, folds=args.folds
-            )
+            bundle, scores = train_one(conn, vessel_class, backtest=not args.no_backtest, folds=args.folds)
         except Exception as exc:  # noqa: BLE001 - keep going through the other classes
             log.error("%s: training failed: %s", vessel_class, exc)
             per_class[vessel_class] = {"error": str(exc)}
@@ -130,7 +140,7 @@ def main() -> int:
         }
 
     payload = {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "horizons_days": list(project.HORIZONS),
         "backtest": "rolling-origin" if not args.no_backtest else "skipped",
         "classes": per_class,

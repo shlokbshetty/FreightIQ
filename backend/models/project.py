@@ -31,8 +31,9 @@ import logging
 import pickle
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -118,6 +119,8 @@ def exog_features_for(vessel_class: str) -> list[str]:
 
 DEFAULT_ORDER = (1, 1, 1)
 HORIZONS = (30, 90, 180)
+P80_Z = 1.2816
+P95_Z = 1.9600
 
 #: The default of 50 is not enough for nine regressors plus an ARIMA term: every
 #: class stopped exactly at the cap rather than at a converged optimum.
@@ -138,7 +141,11 @@ def _wide_frame(conn: sqlite3.Connection, metrics: list[str]) -> pd.DataFrame:
             "value": [float(r["value"]) for r in rows],
         }
     )
-    return long.pivot_table(index="timestamp", columns="metric", values="value", aggfunc="last").sort_index()
+    return (
+        long.drop_duplicates(subset=["timestamp", "metric"], keep="last")
+        .pivot(index="timestamp", columns="metric", values="value")
+        .sort_index()
+    )
 
 
 def _densify(wide: pd.DataFrame, full_index: pd.DatetimeIndex) -> pd.DataFrame:
@@ -158,8 +165,8 @@ def _densify(wide: pd.DataFrame, full_index: pd.DatetimeIndex) -> pd.DataFrame:
         series = wide[column].dropna()
         if series.empty:
             continue
-        gaps = series.index.to_series().diff().dt.days.dropna()
-        median_gap = float(gaps.median()) if len(gaps) else 1.0
+        gaps = pd.DatetimeIndex(series.index).to_series().diff().dropna()
+        median_gap = float(gaps.median().total_seconds() / 86400.0) if len(gaps) else 1.0
         reindexed = series.reindex(series.index.union(full_index))
         filled = (
             reindexed.interpolate(method="time", limit_direction="both")
@@ -177,8 +184,8 @@ def add_seasonality(frame: pd.DataFrame) -> pd.DataFrame:
     would tell the model that December is twelve times January and that the step
     from December to January is a fall of eleven.
     """
-    idx = frame.index
-    day_of_year = idx.dayofyear.to_numpy(dtype=float)
+    idx = pd.DatetimeIndex(frame.index)
+    day_of_year = idx.day_of_year.to_numpy(dtype=float)
     frame["month_sin"] = np.sin(2 * np.pi * day_of_year / 365.25)
     frame["month_cos"] = np.cos(2 * np.pi * day_of_year / 365.25)
     frame["monsoon"] = idx.month.isin(MONSOON_MONTHS).astype(float)
@@ -263,7 +270,6 @@ def build_feature_frame(conn: sqlite3.Connection, vessel_class: str) -> pd.DataF
     return frame
 
 
-
 def future_exog(
     frame: pd.DataFrame,
     steps: int,
@@ -318,6 +324,7 @@ def standardise(frame: pd.DataFrame, features: list[str], mean: pd.Series, std: 
 
 # ── Fitting ───────────────────────────────────────────────────────────────────
 
+
 @dataclass
 class ProjectionBundle:
     """What train.py pickles and the API loads at startup."""
@@ -325,7 +332,7 @@ class ProjectionBundle:
     vessel_class: str
     order: tuple[int, int, int]
     features: list[str]
-    results: object                      # statsmodels SARIMAXResults
+    results: Any  # statsmodels SARIMAXResults
     trained_at: str
     train_rows: int
     train_end: str
@@ -333,8 +340,8 @@ class ProjectionBundle:
     #: Training-window mean and standard deviation of each regressor. Part of the
     #: pickle: applying the model to new data without them would feed the filter
     #: a different scale from the one it was estimated on.
-    exog_mean: object = None
-    exog_std: object = None
+    exog_mean: pd.Series | None = None
+    exog_std: pd.Series | None = None
     converged: bool = True
     metrics: dict = field(default_factory=dict)
 
@@ -344,7 +351,7 @@ class ProjectionBundle:
             pickle.dump(self, fh, protocol=pickle.HIGHEST_PROTOCOL)
 
     @staticmethod
-    def load(path: Path) -> "ProjectionBundle":
+    def load(path: Path) -> ProjectionBundle:
         with path.open("rb") as fh:
             return pickle.load(fh)
 
@@ -388,7 +395,9 @@ def _fit_with_warm_start(model, label: str):
     return better
 
 
-def fit(frame: pd.DataFrame, vessel_class: str, order: tuple[int, int, int] = DEFAULT_ORDER) -> ProjectionBundle:
+def fit(
+    frame: pd.DataFrame, vessel_class: str, order: tuple[int, int, int] = DEFAULT_ORDER
+) -> ProjectionBundle:
     """Estimate one model. Called by train.py, never by a request handler."""
     from statsmodels.tsa.statespace.sarimax import SARIMAX  # noqa: PLC0415
 
@@ -413,8 +422,8 @@ def fit(frame: pd.DataFrame, vessel_class: str, order: tuple[int, int, int] = DE
         order=order,
         features=list(features),
         results=results,
-        trained_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        train_rows=int(len(frame)),
+        trained_at=datetime.now(UTC).isoformat(timespec="seconds"),
+        train_rows=len(frame),
         train_end=frame.index[-1].date().isoformat(),
         aic=float(results.aic),
         exog_mean=exog_mean,
@@ -424,6 +433,7 @@ def fit(frame: pd.DataFrame, vessel_class: str, order: tuple[int, int, int] = DE
 
 
 # ── Forecasting ───────────────────────────────────────────────────────────────
+
 
 def _apply_to_latest(bundle: ProjectionBundle, frame: pd.DataFrame):
     """Re-filter the trained model over the newest data without re-estimating."""
@@ -474,13 +484,11 @@ def forecast(
         upper = np.exp(ci.iloc[:, 1].to_numpy(dtype=float))
         return [
             {"date": d, "lower": round(float(lo), 3), "upper": round(float(hi), 3)}
-            for d, lo, hi in zip(dates, lower, upper)
+            for d, lo, hi in zip(dates, lower, upper, strict=True)
         ]
 
     return {
-        "forecast": [
-            {"date": d, "value": round(float(v), 3)} for d, v in zip(dates, point)
-        ],
+        "forecast": [{"date": d, "value": round(float(v), 3)} for d, v in zip(dates, point, strict=True)],
         "intervals": {"p80": band(ci80), "p95": band(ci95)},
         "horizon_points": {
             str(h): {
@@ -501,6 +509,29 @@ def forecast(
         "_results": results,
         "_exog": exog,
         "_point": point,
+    }
+
+
+def naive_projection(frame: pd.DataFrame, steps: int) -> dict[str, Any]:
+    """Random-walk fallback when no trained SARIMAX pickle is available."""
+    last = float(frame["rate"].iloc[-1])
+    daily_sd = float(frame["log_rate"].diff().dropna().std() or 0.01)
+    idx = pd.date_range(frame.index[-1] + pd.Timedelta(days=1), periods=steps, freq="D")
+    dates = [d.date().isoformat() for d in idx]
+
+    def band(z: float) -> list[dict[str, Any]]:
+        return [
+            {
+                "date": d,
+                "lower": round(last * float(np.exp(-z * daily_sd * np.sqrt(i + 1))), 3),
+                "upper": round(last * float(np.exp(z * daily_sd * np.sqrt(i + 1))), 3),
+            }
+            for i, d in enumerate(dates)
+        ]
+
+    return {
+        "forecast": [{"date": d, "value": round(last, 3)} for d in dates],
+        "intervals": {"p80": band(P80_Z), "p95": band(P95_Z)},
     }
 
 
@@ -562,6 +593,7 @@ def driver_contributions(
 
 
 # ── Backtesting ───────────────────────────────────────────────────────────────
+
 
 def _mape(actual: np.ndarray, predicted: np.ndarray) -> float:
     mask = np.abs(actual) > 1e-9
@@ -652,7 +684,117 @@ def rolling_origin_backtest(
     return out
 
 
+def evaluate_forecast_vs_actual(
+    frame: pd.DataFrame,
+    bundle: ProjectionBundle | None,
+    vessel_class: str,
+    *,
+    horizon: int = 30,
+    folds: int = 6,
+) -> dict[str, Any]:
+    """Compare rolling-origin model predictions against actual observations and a naive baseline."""
+    if len(frame) <= horizon + 60:
+        raise ValueError(f"need more than {horizon + 60} rows to evaluate; have {len(frame)}")
+
+    min_train = min(365, max(90, len(frame) // 3))
+    usable = len(frame) - horizon
+    if usable <= min_train:
+        min_train = max(60, usable - max(1, folds))
+
+    span = usable - min_train
+    step = max(1, span // max(1, folds))
+    origins = [min_train + step * i for i in range(folds) if min_train + step * i + horizon <= len(frame)]
+    if not origins:
+        origins = [usable]
+
+    points: list[dict[str, Any]] = []
+    actuals: list[float] = []
+    preds: list[float] = []
+    baselines: list[float] = []
+    hits = 0
+
+    for origin in origins:
+        train = frame.iloc[:origin]
+        future = frame.iloc[origin : origin + horizon]
+        origin_date = pd.Timestamp(train.index[-1]).date().isoformat()
+        target_date = pd.Timestamp(future.index[horizon - 1]).date().isoformat()
+        actual = float(future["rate"].iloc[horizon - 1])
+        baseline_pred = float(train["rate"].iloc[-1])
+
+        pred_val: float
+        lo80: float
+        hi80: float
+        if bundle is not None:
+            try:
+                applied = _apply_to_latest(bundle, train)
+                raw_exog = future_exog(train, horizon, features=list(bundle.features))
+                exog = _scaled_exog(bundle, raw_exog, list(bundle.features))
+                prediction = applied.get_forecast(steps=horizon, exog=exog)
+                pred_val = float(np.exp(prediction.predicted_mean.iloc[horizon - 1]))
+                ci80 = prediction.conf_int(alpha=0.20)
+                lo80 = float(np.exp(ci80.iloc[horizon - 1, 0]))
+                hi80 = float(np.exp(ci80.iloc[horizon - 1, 1]))
+            except Exception as exc:  # noqa: BLE001
+                log.warning("rolling evaluation fallback for %s at %s: %s", vessel_class, origin_date, exc)
+                naive = naive_projection(train, horizon)
+                pred_val = float(naive["forecast"][horizon - 1]["value"])
+                lo80 = float(naive["intervals"]["p80"][horizon - 1]["lower"])
+                hi80 = float(naive["intervals"]["p80"][horizon - 1]["upper"])
+        else:
+            naive = naive_projection(train, horizon)
+            pred_val = float(naive["forecast"][horizon - 1]["value"])
+            lo80 = float(naive["intervals"]["p80"][horizon - 1]["lower"])
+            hi80 = float(naive["intervals"]["p80"][horizon - 1]["upper"])
+
+        err = actual - pred_val
+        abs_pct = (abs(err) / actual * 100.0) if actual > 1e-9 else 0.0
+        in_p80 = lo80 <= actual <= hi80
+        hits += int(in_p80)
+
+        actuals.append(actual)
+        preds.append(pred_val)
+        baselines.append(baseline_pred)
+        points.append(
+            {
+                "origin_date": origin_date,
+                "target_date": target_date,
+                "actual": round(actual, 3),
+                "predicted": round(pred_val, 3),
+                "p80_lower": round(lo80, 3),
+                "p80_upper": round(hi80, 3),
+                "baseline_predicted": round(baseline_pred, 3),
+                "error": round(err, 3),
+                "abs_pct_error": round(abs_pct, 2),
+                "in_p80": in_p80,
+            }
+        )
+
+    actual_arr = np.array(actuals, dtype=float)
+    pred_arr = np.array(preds, dtype=float)
+    base_arr = np.array(baselines, dtype=float)
+
+    mae = float(np.mean(np.abs(actual_arr - pred_arr)))
+    rmse = _rmse(actual_arr, pred_arr)
+    mape = _mape(actual_arr, pred_arr)
+    baseline_mape = _mape(actual_arr, base_arr)
+    coverage = (hits / len(points) * 100.0) if points else 0.0
+
+    return {
+        "points": points,
+        "metrics": {
+            "mae": round(mae, 3),
+            "rmse": round(rmse, 4),
+            "mape": round(mape, 3),
+            "coverage_80_pct": round(coverage, 1),
+            "baseline_mape": round(baseline_mape, 3),
+            "beats_baseline": mape <= baseline_mape,
+            "sample_count": len(points),
+        },
+    }
+
+
 # ── Metrics file ──────────────────────────────────────────────────────────────
+
 
 def write_metrics(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)

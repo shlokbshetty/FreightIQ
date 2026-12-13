@@ -35,12 +35,22 @@ DISCHARGE_PORTS = ["Paradip", "Visakhapatnam", "Gangavaram", "Dhamra", "Gopalpur
 
 #: Baseline congestion, in expected waiting days beyond laytime.
 PORT_BASE_WAIT = {
-    "Paradip": 2.9, "Visakhapatnam": 1.2, "Gangavaram": 1.1, "Dhamra": 1.4,
-    "Gopalpur": 3.1, "Haldia": 5.2, "Sandheads": 5.6,
+    "Paradip": 2.9,
+    "Visakhapatnam": 1.2,
+    "Gangavaram": 1.1,
+    "Dhamra": 1.4,
+    "Gopalpur": 3.1,
+    "Haldia": 5.2,
+    "Sandheads": 5.6,
 }
 PORT_BASE_ANCHORED = {
-    "Paradip": 6, "Visakhapatnam": 2, "Gangavaram": 2, "Dhamra": 2,
-    "Gopalpur": 4, "Haldia": 9, "Sandheads": 11,
+    "Paradip": 6,
+    "Visakhapatnam": 2,
+    "Gangavaram": 2,
+    "Dhamra": 2,
+    "Gopalpur": 4,
+    "Haldia": 9,
+    "Sandheads": 11,
 }
 
 #: Listed proxies. BDI is the CFD level; the equities are share prices.
@@ -61,14 +71,19 @@ MACRO_BASE = {"macro.usdinr": 88.4, "macro.audusd": 0.663}
 #: Corridors mirror data/reference/corridors.json.
 CORRIDORS = ["au_east_to_eci", "indonesia_to_eci", "moz_to_eci", "bay_of_bengal", "eci_anchorages"]
 CORRIDOR_BASE_COUNT = {
-    "au_east_to_eci": 41, "indonesia_to_eci": 33, "moz_to_eci": 12,
-    "bay_of_bengal": 58, "eci_anchorages": 27,
+    "au_east_to_eci": 41,
+    "indonesia_to_eci": 33,
+    "moz_to_eci": 12,
+    "bay_of_bengal": 58,
+    "eci_anchorages": 27,
 }
 
 #: Median sailing draft by class, from what ships of that size actually load.
 AIS_DRAFT = {
-    "handysize": (9.6, 10.3), "supramax": (12.1, 12.9),
-    "panamax": (13.4, 14.1), "capesize": (17.0, 17.9),
+    "handysize": (9.6, 10.3),
+    "supramax": (12.1, 12.9),
+    "panamax": (13.4, 14.1),
+    "capesize": (17.0, 17.9),
 }
 AIS_HULLS = {"handysize": 410, "supramax": 620, "panamax": 380, "capesize": 240}
 
@@ -119,8 +134,8 @@ def build(days: int, seed: int, end: date) -> dict:
 
     # Two latent factors drive everything, which is why the exogenous
     # regressors in the projection model carry real signal rather than noise.
-    demand = ou_walk(days, rng, theta=0.010, sigma=0.020)   # dry-bulk demand
-    energy = ou_walk(days, rng, theta=0.008, sigma=0.016)   # crude and fuel complex
+    demand = ou_walk(days, rng, theta=0.010, sigma=0.020)  # dry-bulk demand
+    energy = ou_walk(days, rng, theta=0.008, sigma=0.016)  # crude and fuel complex
 
     series: dict[str, dict] = {}
 
@@ -137,11 +152,14 @@ def build(days: int, seed: int, end: date) -> dict:
     for metric, base in PROXY_BASE.items():
         beta = PROXY_BETA[metric]
         adapter = metric.split(".", 1)[0]
-        label = "synthetic:yahoo:BDRY:scaled" if adapter == "baltic" else f"synthetic:yahoo:{metric.split('.')[1].upper()}"
+        label = (
+            "synthetic:yahoo:BDRY:scaled"
+            if adapter == "baltic"
+            else f"synthetic:yahoo:{metric.split('.')[1].upper()}"
+        )
         idio = ou_walk(days, rng, IDIO_THETA, IDIO_SIGMA["proxy"])
         vals = [
-            base * math.exp(beta * demand[i] + idio[i] + rng.gauss(0, 0.006))
-            if is_business_day(d) else None
+            base * math.exp(beta * demand[i] + idio[i] + rng.gauss(0, 0.006)) if is_business_day(d) else None
             for i, d in enumerate(dates)
         ]
         add(metric, adapter, label, vals)
@@ -150,8 +168,7 @@ def build(days: int, seed: int, end: date) -> dict:
     for metric, base in BUNKER_BASE.items():
         idio = ou_walk(days, rng, IDIO_THETA, IDIO_SIGMA["bunker"])
         vals = [
-            base * math.exp(0.95 * energy[i] + idio[i] + rng.gauss(0, 0.005))
-            if is_business_day(d) else None
+            base * math.exp(0.95 * energy[i] + idio[i] + rng.gauss(0, 0.005)) if is_business_day(d) else None
             for i, d in enumerate(dates)
         ]
         add(metric, "bunker", "synthetic:manual:indicative", vals)
@@ -163,7 +180,8 @@ def build(days: int, seed: int, end: date) -> dict:
         idio = ou_walk(days, rng, IDIO_THETA, IDIO_SIGMA["commodity"])
         vals = [
             base * math.exp(w_demand * demand[i] + w_energy * energy[i] + idio[i] + rng.gauss(0, 0.006))
-            if is_business_day(d) else None
+            if is_business_day(d)
+            else None
             for i, d in enumerate(dates)
         ]
         add(metric, "commodity", "synthetic:yahoo:futures", vals)
@@ -175,7 +193,8 @@ def build(days: int, seed: int, end: date) -> dict:
         idio = ou_walk(days, rng, IDIO_THETA, IDIO_SIGMA["macro"])
         vals = [
             base * math.exp(drift * i + beta * demand[i] + idio[i] + rng.gauss(0, 0.0018))
-            if is_business_day(d) else None
+            if is_business_day(d)
+            else None
             for i, d in enumerate(dates)
         ]
         add(metric, "macro", f"synthetic:fred:{metric.split('.')[1].upper()}", vals)
@@ -193,7 +212,12 @@ def build(days: int, seed: int, end: date) -> dict:
             wait[i] = max(0.2, base_wait * (1.0 + 0.45 * m) + rng.gauss(0, 0.35))
             anchored[i] = max(0, round(base_anch * (1.0 + 0.5 * m) + rng.gauss(0, 1.5)))
         add(f"congestion.{port}.wait_days", "congestion", "synthetic:manual:port-agent-report", wait)
-        add(f"congestion.{port}.vessels_at_anchor", "congestion", "synthetic:manual:port-agent-report", anchored)
+        add(
+            f"congestion.{port}.vessels_at_anchor",
+            "congestion",
+            "synthetic:manual:port-agent-report",
+            anchored,
+        )
 
         # Weather covers a short window either side of today, as Open-Meteo does.
         precip: list = [None] * days
@@ -216,7 +240,10 @@ def build(days: int, seed: int, end: date) -> dict:
         add(f"ais.corridor.{corridor}.vessel_count", "ais", "synthetic:ais:static", vals)
     for cls, (p50, p90) in AIS_DRAFT.items():
         for suffix, value in (
-            ("p50", p50), ("p90", p90), ("mean", (p50 * 2 + p90) / 3), ("count", float(AIS_HULLS[cls])),
+            ("p50", p50),
+            ("p90", p90),
+            ("mean", (p50 * 2 + p90) / 3),
+            ("count", float(AIS_HULLS[cls])),
         ):
             vals = [None] * days
             vals[ais_day] = value
