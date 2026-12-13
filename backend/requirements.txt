@@ -4,21 +4,22 @@
 # run the service, and none is read from source: see .env.example for the
 # environment variables the app understands.
 #
-# Tested against CPython 3.11 and 3.12. See the note in README.md about 3.13+.
+# Compatible with CPython 3.11-3.14 (statsmodels 0.15+ provides binary wheels).
+# Prefer `uv sync` with pyproject.toml / uv.lock for reproducible installs.
 
 # ── Web ───────────────────────────────────────────────────────────────────────
-fastapi>=0.115,<1.0
-uvicorn[standard]>=0.30,<1.0
-pydantic>=2.7,<3.0
+fastapi>=0.168,<1.0
+uvicorn[standard]>=0.56,<1.0
+pydantic>=2.14,<3.0
 
 # ── Data and modelling ────────────────────────────────────────────────────────
-pandas>=2.2,<3.0
-numpy>=1.26,<3.0
-statsmodels>=0.14,<0.15      # SARIMAX with exogenous regressors
+pandas>=2.2,<4.0
+numpy>=2.0,<3.0
+statsmodels>=0.15,<0.16      # SARIMAX with exogenous regressors
 
 # ── Ingestion ─────────────────────────────────────────────────────────────────
-APScheduler>=3.10,<4.0       # hourly refresh_all()
-yfinance>=0.2.40,<1.0        # GOGL, SBLK, coal and iron-ore futures
+APScheduler>=3.11,<4.0       # hourly refresh_all()
+yfinance>=1.0,<2.0           # GOGL, SBLK, coal and iron-ore futures
 fredapi>=0.5.2,<1.0          # DEXINUS, DEXUSAL, PCOALAUUSDM (optional: see below)
 
 # fredapi is optional. Without FRED_API_KEY the adapters fall back to the public
