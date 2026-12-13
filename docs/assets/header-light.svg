@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" width="100%" role="img" aria-labelledby="header-light-title header-light-desc">
+  <title id="header-light-title">FreightIQ — Offline-resilient maritime freight forecasting and bulk vessel-chartering optimization</title>
+  <desc id="header-light-desc">FreightIQ header banner in light theme featuring the anchor mark, product title, tagline, and core capability badges.</desc>
+  <defs>
+    <linearGradient id="bg-grad-light" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#f5f7fa"/>
+      <stop offset="100%" stop-color="#eef3f8"/>
+    </linearGradient>
+    <linearGradient id="copper-bar-light" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9d5d2b" stop-opacity="0.15"/>
+      <stop offset="50%" stop-color="#c87941" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="wave-fill-light" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.06"/>
+      <stop offset="50%" stop-color="#9d5d2b" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#127a46" stop-opacity="0.06"/>
+    </linearGradient>
+    <pattern id="grid-light" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#d0d7de" stroke-width="0.6" stroke-opacity="0.45"/>
+    </pattern>
+    <clipPath id="card-clip-light">
+      <rect x="8" y="8" width="1184" height="244" rx="16"/>
+    </clipPath>
+  </defs>
+  <style>
+    .title-text {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 52px;
+      font-weight: 700;
+      fill: #111827;
+      letter-spacing: -0.5px;
+    }
+    .tagline-text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 18px;
+      font-weight: 400;
+      fill: #4b5563;
+    }
+    .eyebrow-text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1.8px;
+      fill: #9d5d2b;
+    }
+    .pill-text {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      fill: #111827;
+    }
+    .anchor-stroke {
+      stroke-dasharray: 80;
+      stroke-dashoffset: 80;
+      animation: draw-anchor 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .reveal-1 {
+      opacity: 0;
+      transform: translateY(8px);
+      animation: fade-slide 0.7s ease-out 0.25s forwards;
+    }
+    .reveal-2 {
+      opacity: 0;
+      transform: translateY(8px);
+      animation: fade-slide 0.7s ease-out 0.45s forwards;
+    }
+    .reveal-3 {
+      opacity: 0;
+      transform: translateY(6px);
+      animation: fade-slide 0.7s ease-out 0.65s forwards;
+    }
+    .accent-shimmer {
+      animation: pulse-bar 3.6s ease-in-out 1;
+    }
+    @keyframes draw-anchor {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes fade-slide {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulse-bar {
+      0%, 100% { opacity: 0.75; }
+      50% { opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .anchor-stroke { stroke-dashoffset: 0; animation: none; }
+      .reveal-1, .reveal-2, .reveal-3 { opacity: 1; transform: none; animation: none; }
+      .accent-shimmer { animation: none; opacity: 1; }
+    }
+  </style>
+
+  <!-- Card frame -->
+  <rect x="8" y="8" width="1184" height="244" rx="16" fill="url(#bg-grad-light)" stroke="#d0d7de" stroke-width="1.5"/>
+
+  <g clip-path="url(#card-clip-light)">
+    <rect x="8" y="8" width="1184" height="244" fill="url(#grid-light)"/>
+    <!-- Subtle nautical contour waves -->
+    <path d="M 8 206 Q 220 184 440 206 T 880 202 T 1192 210 L 1192 252 L 8 252 Z" fill="url(#wave-fill-light)"/>
+    <path d="M 8 224 Q 260 204 520 222 T 1000 218 T 1192 226" fill="none" stroke="#9d5d2b" stroke-width="1.2" stroke-opacity="0.24"/>
+    <path d="M 8 234 Q 300 216 600 232 T 1192 232" fill="none" stroke="#2563eb" stroke-width="1" stroke-opacity="0.18"/>
+    <!-- Top copper accent rule -->
+    <rect x="8" y="8" width="1184" height="4" fill="url(#copper-bar-light)" class="accent-shimmer"/>
+  </g>
+
+  <!-- Framed Lucide Anchor emblem -->
+  <g transform="translate(56, 62)">
+    <rect x="0" y="0" width="124" height="124" rx="22" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+    <rect x="7" y="7" width="110" height="110" rx="16" fill="#f5f7fa" stroke="#9d5d2b" stroke-opacity="0.35" stroke-width="1"/>
+    <g transform="translate(24, 24) scale(3.1667)" fill="none" stroke="#9d5d2b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="5" r="3" class="anchor-stroke"/>
+      <line x1="12" y1="8" x2="12" y2="22" class="anchor-stroke"/>
+      <line x1="9" y1="12" x2="15" y2="12" class="anchor-stroke"/>
+      <path d="M5 12H2a10 10 0 0 0 20 0h-3" class="anchor-stroke"/>
+    </g>
+  </g>
+
+  <!-- Typography block -->
+  <g transform="translate(216, 64)">
+    <text x="0" y="18" class="eyebrow-text reveal-1">EAST COAST INDIA MARITIME INTELLIGENCE</text>
+    <text x="0" y="72" class="title-text reveal-1">FreightIQ</text>
+    <text x="0" y="106" class="tagline-text reveal-2">Offline-resilient maritime freight forecasting &amp; bulk vessel-chartering optimization for India's East Coast</text>
+
+    <!-- Capability pills -->
+    <g transform="translate(0, 128)" class="reveal-3">
+      <g transform="translate(0, 0)">
+        <rect x="0" y="0" width="142" height="28" rx="14" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+        <circle cx="15" cy="14" r="4" fill="#9d5d2b"/>
+        <text x="27" y="18.5" class="pill-text">East Coast India</text>
+      </g>
+      <g transform="translate(154, 0)">
+        <rect x="0" y="0" width="140" height="28" rx="14" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+        <circle cx="15" cy="14" r="4" fill="#2563eb"/>
+        <text x="27" y="18.5" class="pill-text">SARIMAX(1,1,1)</text>
+      </g>
+      <g transform="translate(306, 0)">
+        <rect x="0" y="0" width="132" height="28" rx="14" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+        <circle cx="15" cy="14" r="4" fill="#96620a"/>
+        <text x="27" y="18.5" class="pill-text">Berth Physics</text>
+      </g>
+      <g transform="translate(450, 0)">
+        <rect x="0" y="0" width="184" height="28" rx="14" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+        <circle cx="15" cy="14" r="4" fill="#127a46"/>
+        <text x="27" y="18.5" class="pill-text">100% Offline-Resilient</text>
+      </g>
+    </g>
+  </g>
+</svg>
