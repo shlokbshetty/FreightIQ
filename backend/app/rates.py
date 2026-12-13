@@ -9,13 +9,18 @@ from __future__ import annotations
 
 import logging
 import math
+from typing import TYPE_CHECKING
 
+from data.adapters.base import format_safe_error
 from models import project
+
+if TYPE_CHECKING:
+    from app.deps import AppState
 
 log = logging.getLogger(__name__)
 
 #: The published band is 80%, whose half-width is this many standard deviations.
-P80_Z = 1.2816
+P80_Z = project.P80_Z
 
 
 class RateCurve:
@@ -30,7 +35,7 @@ class RateCurve:
     def at(self, day_offset: int) -> tuple[float, float]:
         if not self._means:
             return self.market_rate, 0.0
-        idx = max(0, min(len(self._means) - 1, int(day_offset) - 1))
+        idx = max(0, min(len(self._means) - 1, day_offset - 1))
         return self._means[idx], self._sds[idx]
 
     def mean_at(self, day_offset: int) -> float:
@@ -44,18 +49,16 @@ def _flat_curve(market_rate: float, daily_sd: float, steps: int, source: str) ->
     return RateCurve(market_rate, means, sds, source)
 
 
-def build_rate_curve(state, vessel_class: str, steps: int = 400) -> RateCurve:
+def build_rate_curve(state: AppState, vessel_class: str, steps: int = 400) -> RateCurve:
     """Never raises. Degrades from fitted model, to random walk, to flat."""
     vessel_class = vessel_class.lower()
+    repo = state.repository()
 
     try:
-        frame = project.build_feature_frame(state.conn, vessel_class)
+        frame = project.build_feature_frame(repo.conn, vessel_class)
     except Exception as exc:  # noqa: BLE001
-        log.warning("no feature frame for %s: %s", vessel_class, exc)
-        from data import cache
-
-        row = cache.latest_observation(state.conn, f"freight.rate.{vessel_class}")
-        market = float(row["value"]) if row else 0.0
+        log.warning("no feature frame for %s: %s", vessel_class, format_safe_error(exc))
+        market = repo.latest_value(f"freight.rate.{vessel_class}") or 0.0
         return _flat_curve(market, 0.012, steps, "last-observation")
 
     market_rate = float(frame["rate"].iloc[-1])
@@ -81,5 +84,9 @@ def build_rate_curve(state, vessel_class: str, steps: int = 400) -> RateCurve:
             sds.append(sds[-1] * math.sqrt((len(sds) + 1) / len(sds)))
         return RateCurve(market_rate, means, sds, "sarimax")
     except Exception as exc:  # noqa: BLE001
-        log.warning("projection unavailable for %s (%s); using a random walk", vessel_class, exc)
+        log.warning(
+            "projection unavailable for %s (%s); using a random walk",
+            vessel_class,
+            format_safe_error(exc),
+        )
         return _flat_curve(market_rate, daily_sd, steps, "random-walk")

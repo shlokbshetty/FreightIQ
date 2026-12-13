@@ -8,7 +8,7 @@ truth for anything the server computes.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict, field
+from dataclasses import asdict, dataclass, field
 from typing import Literal
 
 CongestionLevel = Literal["low", "medium", "high"]
@@ -73,19 +73,54 @@ class VesselSpec:
 
 DISCHARGE_PORTS: list[DischargePort] = [
     DischargePort("paradip", "Paradip", 20.2649, 86.6800, 14.5, 14.0, 270, 8, 3, 35_000, False, "medium"),
-    DischargePort("vizag", "Visakhapatnam (Vizag)", 17.6868, 83.2185, 16.0, 15.5, 300, 12, 5, 45_000, False, "low"),
+    DischargePort(
+        "vizag", "Visakhapatnam (Vizag)", 17.6868, 83.2185, 16.0, 15.5, 300, 12, 5, 45_000, False, "low"
+    ),
     DischargePort("gangavaram", "Gangavaram", 17.6260, 83.2280, 18.5, 18.0, 350, 6, 2, 50_000, False, "low"),
     DischargePort(
-        "gopalpur", "Gopalpur", 19.2600, 84.9100, 10.5, 9.8, 190, 3, 1, 18_000, False, "medium",
+        "gopalpur",
+        "Gopalpur",
+        19.2600,
+        84.9100,
+        10.5,
+        9.8,
+        190,
+        3,
+        1,
+        18_000,
+        False,
+        "medium",
         "Shallow port - Handysize only at high tide",
     ),
     DischargePort("dhamra", "Dhamra", 20.4717, 86.8981, 17.0, 16.5, 320, 4, 2, 40_000, False, "low"),
     DischargePort(
-        "sagar-sandheads", "Sagar / Sandheads", 21.6400, 88.0600, 8.5, 8.0, 160, 0, 0, 0, True, "high",
+        "sagar-sandheads",
+        "Sagar / Sandheads",
+        21.6400,
+        88.0600,
+        8.5,
+        8.0,
+        160,
+        0,
+        0,
+        0,
+        True,
+        "high",
         "Anchorage / lighterage point. Capesize and Panamax must lighten here before proceeding to Haldia.",
     ),
     DischargePort(
-        "haldia", "Haldia", 22.0257, 88.1015, 8.2, 7.9, 170, 7, 2, 20_000, False, "high",
+        "haldia",
+        "Haldia",
+        22.0257,
+        88.1015,
+        8.2,
+        7.9,
+        170,
+        7,
+        2,
+        20_000,
+        False,
+        "high",
         "Tidal window critical. River approach with strict LOA and draft limits.",
     ),
 ]
@@ -114,19 +149,51 @@ LOADING_PORTS_BY_ID: dict[str, LoadingPort] = {p.id: p for p in LOADING_PORTS}
 
 VESSEL_SPECS: dict[str, VesselSpec] = {
     "Handysize": VesselSpec(
-        "Handysize", 28_000, 40_000, 190, 28, 10.0, 7.5, 14.0, "#22c55e",
+        "Handysize",
+        28_000,
+        40_000,
+        190,
+        28,
+        10.0,
+        7.5,
+        14.0,
+        "#22c55e",
         "Smallest bulk carrier. Fits virtually all East Coast ports including Gopalpur and Haldia.",
     ),
     "Supramax": VesselSpec(
-        "Supramax", 50_000, 60_000, 200, 32, 12.8, 9.0, 13.5, "#3b82f6",
+        "Supramax",
+        50_000,
+        60_000,
+        200,
+        32,
+        12.8,
+        9.0,
+        13.5,
+        "#3b82f6",
         "Workhorse of bulk trade. Good fit for Paradip, Dhamra, Gangavaram. Tight on Haldia.",
     ),
     "Panamax": VesselSpec(
-        "Panamax", 65_000, 80_000, 229, 32.3, 14.0, 9.5, 13.0, "#f59e0b",
+        "Panamax",
+        65_000,
+        80_000,
+        229,
+        32.3,
+        14.0,
+        9.5,
+        13.0,
+        "#f59e0b",
         "Constrained at Haldia and Gopalpur. May require partial lighterage at Sagar/Sandheads.",
     ),
     "Capesize": VesselSpec(
-        "Capesize", 100_000, 180_000, 300, 50, 17.5, 11.5, 14.5, "#ef4444",
+        "Capesize",
+        100_000,
+        180_000,
+        300,
+        50,
+        17.5,
+        11.5,
+        14.5,
+        "#ef4444",
         "Largest class. Only Gangavaram and Vizag deep-water capable. Lighterage required for Haldia.",
     ),
 }
@@ -170,13 +237,3 @@ def resolve_port_key(value: str) -> tuple[str, str]:
         if lowered in (pid, name.lower()):
             return pid, name
     return lowered, value
-
-
-def port_status(port: DischargePort, laden_draft_m: float, loa_m: float) -> str:
-    """Available, constrained or blocked for a given vessel geometry."""
-    if laden_draft_m > port.current_draft_m or loa_m > port.max_loa_m:
-        return "blocked"
-    margin = port.current_draft_m - laden_draft_m
-    if margin < 1.0 or port.berths_available == 0 or port.congestion_level == "high":
-        return "constrained"
-    return "available"

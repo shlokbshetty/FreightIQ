@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from app import config
 from app.reference import (
     DISCHARGE_PORTS_BY_ID,
     LOADING_PORTS_BY_ID,
@@ -27,7 +28,7 @@ from data.ports.schema import berths_for_port
 
 # ── Assumptions ───────────────────────────────────────────────────────────────
 
-USD_INR = 88.4
+USD_INR = config.USD_INR
 CRORE = 1e7
 
 BUNKER_LADEN_TPD = {"Handysize": 21, "Supramax": 27, "Panamax": 32, "Capesize": 45}
@@ -50,17 +51,25 @@ FIXED_TURNAROUND_DAYS = 2.0
 ROUTING_FACTOR = 1.18
 
 DISCHARGE_PORT_CHARGES = {
-    "paradip": (1.35, 58_000), "vizag": (1.48, 62_000), "gangavaram": (1.55, 66_000),
-    "gopalpur": (1.20, 44_000), "dhamra": (1.42, 60_000),
-    "sagar-sandheads": (0.95, 38_000), "haldia": (1.62, 54_000),
+    "paradip": (1.35, 58_000),
+    "vizag": (1.48, 62_000),
+    "gangavaram": (1.55, 66_000),
+    "gopalpur": (1.20, 44_000),
+    "dhamra": (1.42, 60_000),
+    "sagar-sandheads": (0.95, 38_000),
+    "haldia": (1.62, 54_000),
 }
 DEFAULT_DISCHARGE_CHARGE = (1.40, 55_000)
 
 LOAD_PORT_TERMS = {
-    "newcastle": (0.78, 46_000, 60_000), "gladstone": (0.82, 44_000, 55_000),
-    "abbot-point": (0.80, 42_000, 50_000), "hampton-roads": (0.95, 52_000, 48_000),
-    "beira": (1.10, 38_000, 18_000), "nacala": (1.05, 40_000, 22_000),
-    "murmansk": (1.15, 50_000, 30_000), "kalimantan": (0.72, 34_000, 35_000),
+    "newcastle": (0.78, 46_000, 60_000),
+    "gladstone": (0.82, 44_000, 55_000),
+    "abbot-point": (0.80, 42_000, 50_000),
+    "hampton-roads": (0.95, 52_000, 48_000),
+    "beira": (1.10, 38_000, 18_000),
+    "nacala": (1.05, 40_000, 22_000),
+    "murmansk": (1.15, 50_000, 30_000),
+    "kalimantan": (0.72, 34_000, 35_000),
     "balikpapan": (0.75, 36_000, 32_000),
 }
 DEFAULT_LOAD_TERMS = (0.90, 44_000, 40_000)
@@ -119,6 +128,7 @@ def normal_cdf(z: float) -> float:
 # carry a second copy working off a single draft per port. It does not any more:
 # two implementations of the same rule drift, and the one that drifts is always
 # the one the money runs through.
+
 
 def laden_draft_at(vessel_class: str, cargo_tonnes: float) -> float:
     return resolver.laden_draft_at_class(vessel_class, cargo_tonnes)
@@ -199,6 +209,7 @@ def call_economics(resolution: resolver.BerthResolution, fallback_rate_tpd: int 
 
 # ── Voyage profile ────────────────────────────────────────────────────────────
 
+
 @dataclass
 class VoyageProfile:
     distance_nm: float
@@ -233,9 +244,7 @@ def build_profile(
     cargo_days = cargo_tonnes / load_rate + cargo_tonnes / max(1, call.discharge_rate_tpd)
 
     wait_spot = (
-        observed_wait_days
-        if observed_wait_days is not None
-        else SPOT_WAIT_DAYS[port.congestion_level]
+        observed_wait_days if observed_wait_days is not None else SPOT_WAIT_DAYS[port.congestion_level]
     ) + call.tide_wait_days
     wait_cvc = wait_spot * (1 - CVC_WAIT_REDUCTION)
 
@@ -246,13 +255,18 @@ def build_profile(
     )
 
     return VoyageProfile(
-        distance, sea_days, cargo_days, wait_spot, wait_cvc,
+        distance,
+        sea_days,
+        cargo_days,
+        wait_spot,
+        wait_cvc,
         sea_days + cargo_days + wait_spot + FIXED_TURNAROUND_DAYS + call.lighterage_days,
         bunker_tonnes,
     )
 
 
 # ── The comparison ────────────────────────────────────────────────────────────
+
 
 def evaluate(
     *,
@@ -281,9 +295,7 @@ def evaluate(
 
     resolution = plan_call(discharge_port_id, commodity, vessel_class, cargo_tonnes)
     call = call_economics(resolution)
-    profile = build_profile(
-        load_port_id, port, vessel_class, cargo_tonnes, call, observed_wait_days
-    )
+    profile = build_profile(load_port_id, port, vessel_class, cargo_tonnes, call, observed_wait_days)
 
     load_per_mt, load_call, _ = LOAD_PORT_TERMS.get(load_port_id, DEFAULT_LOAD_TERMS)
     disc_per_mt, disc_call = DISCHARGE_PORT_CHARGES.get(discharge_port_id, DEFAULT_DISCHARGE_CHARGE)
@@ -320,14 +332,16 @@ def evaluate(
     mean_rate = sum(rates) / len(rates)
     sds = (voyage_rate_sd or [0.0])[:num_voyages] or [0.0]
     sd_per_voyage = sum(sds) / len(sds)
-    sd = sd_per_voyage * math.sqrt(
-        (1 + (num_voyages - 1) * RATE_ERROR_CORRELATION) / max(1, num_voyages)
-    )
+    sd = sd_per_voyage * math.sqrt((1 + (num_voyages - 1) * RATE_ERROR_CORRELATION) / max(1, num_voyages))
     # The forecast's 90% band, repriced as a whole programme.
     low_avg = max(0.0, mean_rate - BAND_Z * sd_per_voyage)
     high_avg = mean_rate + BAND_Z * sd_per_voyage
-    low_delta_cr = usd_to_crore(low_avg * cargo_tonnes * num_voyages + non_freight_spot) - usd_to_crore(cvc_total)
-    high_delta_cr = usd_to_crore(high_avg * cargo_tonnes * num_voyages + non_freight_spot) - usd_to_crore(cvc_total)
+    low_delta_cr = usd_to_crore(low_avg * cargo_tonnes * num_voyages + non_freight_spot) - usd_to_crore(
+        cvc_total
+    )
+    high_delta_cr = usd_to_crore(high_avg * cargo_tonnes * num_voyages + non_freight_spot) - usd_to_crore(
+        cvc_total
+    )
 
     cvc_wins = delta_cr >= 0
     prob_spot_wins = normal_cdf((break_even - mean_rate) / sd) if sd > 0 else (0.0 if cvc_wins else 1.0)
@@ -338,12 +352,14 @@ def evaluate(
     line_items = [
         {
             "label": "Base freight",
-            "spot_cr": cr(freight_spot), "cvc_cr": cr(freight_cvc),
+            "spot_cr": cr(freight_spot),
+            "cvc_cr": cr(freight_cvc),
             "note": f"${mean_rate:.2f}/T average forecast vs ${locked_rate:.2f}/T locked",
         },
         {
             "label": "Bunker adjustment",
-            "spot_cr": cr(bunker_spot * num_voyages), "cvc_cr": cr(bunker_cvc * num_voyages),
+            "spot_cr": cr(bunker_spot * num_voyages),
+            "cvc_cr": cr(bunker_cvc * num_voyages),
             "note": (
                 f"{profile.bunker_tonnes:,.0f} T VLSFO per voyage, deviation from the "
                 f"${BUNKER_BASIS_USD:,.0f}/T basis, {CVC_BAF_HEDGE:.0%} hedged under the CVC"
@@ -351,12 +367,14 @@ def evaluate(
         },
         {
             "label": "Port charges",
-            "spot_cr": cr(port_charges * num_voyages), "cvc_cr": cr(port_charges * num_voyages),
+            "spot_cr": cr(port_charges * num_voyages),
+            "cvc_cr": cr(port_charges * num_voyages),
             "note": f"{load.name if load else load_port_id} load plus {port.name} discharge, identical either way",
         },
         {
             "label": "Expected demurrage",
-            "spot_cr": cr(demurrage_spot * num_voyages), "cvc_cr": cr(demurrage_cvc * num_voyages),
+            "spot_cr": cr(demurrage_spot * num_voyages),
+            "cvc_cr": cr(demurrage_cvc * num_voyages),
             "note": (
                 f"{profile.wait_days_spot:.1f} d expected wait on spot vs "
                 f"{profile.wait_days_cvc:.1f} d on a nominated berth window"
@@ -367,7 +385,8 @@ def evaluate(
             "spot_cr": cr(call.lighterage_cost_usd * num_voyages),
             "cvc_cr": cr(call.lighterage_cost_usd * num_voyages),
             "note": (
-                resolution.lighterage.narrative if resolution.lighterage
+                resolution.lighterage.narrative
+                if resolution.lighterage
                 else "Draft clears the berth; no transhipment"
             ),
         },
@@ -453,7 +472,7 @@ def evaluate(
             {
                 "index": i + 1,
                 "voyage_number": i + 1,
-                "departure_day": int(round(i * profile.round_trip_days)),
+                "departure_day": round(i * profile.round_trip_days),
                 "rate_usd_per_t": round(rate, 3),
                 "spot_freight_rate": round(rate, 3),
                 "spot_freight_cost": round(rate * cargo_tonnes, 2),
@@ -469,17 +488,47 @@ def evaluate(
                 "lighterage_tonnage": round(call.lighterage_tonnes, 1),
                 "lighterage_cost": round(call.lighterage_cost_usd, 2),
                 "spot_voyage_total": round(
-                    rate * cargo_tonnes + bunker_spot + port_charges
-                    + demurrage_spot + call.lighterage_cost_usd, 2),
+                    rate * cargo_tonnes
+                    + bunker_spot
+                    + port_charges
+                    + demurrage_spot
+                    + call.lighterage_cost_usd,
+                    2,
+                ),
                 "cvc_voyage_total": round(
-                    locked_rate * cargo_tonnes + bunker_cvc + port_charges
-                    + demurrage_cvc + call.lighterage_cost_usd, 2),
+                    locked_rate * cargo_tonnes
+                    + bunker_cvc
+                    + port_charges
+                    + demurrage_cvc
+                    + call.lighterage_cost_usd,
+                    2,
+                ),
                 "voyage_savings": round(
                     (rate - locked_rate) * cargo_tonnes
                     + (bunker_spot - bunker_cvc)
-                    + (demurrage_spot - demurrage_cvc), 2),
-                "spot_cr": round(usd_to_crore(rate * cargo_tonnes + bunker_spot + port_charges + demurrage_spot + call.lighterage_cost_usd), 3),
-                "cvc_cr": round(usd_to_crore(locked_rate * cargo_tonnes + bunker_cvc + port_charges + demurrage_cvc + call.lighterage_cost_usd), 3),
+                    + (demurrage_spot - demurrage_cvc),
+                    2,
+                ),
+                "spot_cr": round(
+                    usd_to_crore(
+                        rate * cargo_tonnes
+                        + bunker_spot
+                        + port_charges
+                        + demurrage_spot
+                        + call.lighterage_cost_usd
+                    ),
+                    3,
+                ),
+                "cvc_cr": round(
+                    usd_to_crore(
+                        locked_rate * cargo_tonnes
+                        + bunker_cvc
+                        + port_charges
+                        + demurrage_cvc
+                        + call.lighterage_cost_usd
+                    ),
+                    3,
+                ),
             }
             for i, rate in enumerate(rates)
         ],
@@ -550,8 +599,12 @@ def evaluate_multiport(
         _pid, berth_port = resolve_port_key(port_id)
         arrival_draft = resolver.laden_draft_at_class(vessel_class, tonnes_aboard)
         resolution = resolver.resolve_berth(
-            berth_port, commodity, arrival_draft, tonnes_aboard,
-            loa_m=spec.loa_m, beam_m=spec.beam_m,
+            berth_port,
+            commodity,
+            arrival_draft,
+            tonnes_aboard,
+            loa_m=spec.loa_m,
+            beam_m=spec.beam_m,
         )
         econ = call_economics(resolution)
         per_mt, fixed = DISCHARGE_PORT_CHARGES.get(port_id, DEFAULT_DISCHARGE_CHARGE)
@@ -592,8 +645,11 @@ def evaluate_multiport(
     # ── Baseline: everything at the first port ────────────────────────────────
     base_call = call_at(first_id, first, total_tonnes, total_tonnes)
     base_total = (
-        freight + load_side + base_call["port_charges_usd"]
-        + base_call["demurrage_usd"] + base_call["lighterage_cost_usd"]
+        freight
+        + load_side
+        + base_call["port_charges_usd"]
+        + base_call["demurrage_usd"]
+        + base_call["lighterage_cost_usd"]
     )
     baseline = {
         "label": f"All {total_tonnes:,.0f} T at {first.name}",
@@ -619,24 +675,30 @@ def evaluate_multiport(
 
         extra_days = inter_port_days + EXTRA_CALL_DAYS
         total = (
-            freight + load_side
-            + call_one["port_charges_usd"] + call_two["port_charges_usd"]
-            + call_one["demurrage_usd"] + call_two["demurrage_usd"]
-            + call_one["lighterage_cost_usd"] + call_two["lighterage_cost_usd"]
+            freight
+            + load_side
+            + call_one["port_charges_usd"]
+            + call_two["port_charges_usd"]
+            + call_one["demurrage_usd"]
+            + call_two["demurrage_usd"]
+            + call_one["lighterage_cost_usd"]
+            + call_two["lighterage_cost_usd"]
             + bunkers_for(extra_days)
         )
-        options.append({
-            "label": f"{first_tonnes:,.0f} T at {first.name}, {second_tonnes:,.0f} T at {second.name}",
-            "first_tonnes": first_tonnes,
-            "second_tonnes": second_tonnes,
-            "calls": [call_one, call_two],
-            "extra_days": round(extra_days, 2),
-            "total_usd": round(total, 2),
-            "total_cr": round(usd_to_crore(total), 3),
-            "port_days": round(load_days + call_one["days"] + call_two["days"] + extra_days, 2),
-            "feasible": not call_one["blocked"] and not call_two["blocked"],
-            "vs_baseline_cr": round(usd_to_crore(total - base_total), 3),
-        })
+        options.append(
+            {
+                "label": f"{first_tonnes:,.0f} T at {first.name}, {second_tonnes:,.0f} T at {second.name}",
+                "first_tonnes": first_tonnes,
+                "second_tonnes": second_tonnes,
+                "calls": [call_one, call_two],
+                "extra_days": round(extra_days, 2),
+                "total_usd": round(total, 2),
+                "total_cr": round(usd_to_crore(total), 3),
+                "port_days": round(load_days + call_one["days"] + call_two["days"] + extra_days, 2),
+                "feasible": not call_one["blocked"] and not call_two["blocked"],
+                "vs_baseline_cr": round(usd_to_crore(total - base_total), 3),
+            }
+        )
 
     feasible = [o for o in options if o["feasible"]]
     best = min(feasible, key=lambda o: o["total_usd"]) if feasible else None
