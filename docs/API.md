@@ -1,73 +1,91 @@
-# FreightIQ REST API & Schema Reference
+<a id="readme-top"></a>
 
-This document provides the complete technical reference for the **FreightIQ FastAPI Service** (`backend/app/main.py`, version `0.2.0`), including all endpoints, Pydantic v2 request/response schemas (`backend/app/schemas.py`), concrete JSON payloads, status codes, and client fallback contracts (`src/lib/api.ts`).
+# FreightIQ REST API and Schema Reference
 
----
+Complete reference for the **FreightIQ FastAPI Service** (`backend/app/main.py`, version `0.2.0`), covering transport semantics, endpoint contracts (`backend/app/schemas.py`), JSON payloads, and error/fallback behavior.
 
-## 1. Base URL, CORS & Transport Semantics
+<details open>
+<summary><b>📑 Table of Contents</b></summary>
 
-- **Default Base URL**: `http://localhost:8000` (configured via `VITE_API_BASE` on the client and `FREIGHTIQ_API_PORT` in `./run.sh`)
-- **Interactive OpenAPI Docs**:
-  - Swagger UI: `http://localhost:8000/docs`
-  - ReDoc: `http://localhost:8000/redoc`
-  - OpenAPI JSON: `http://localhost:8000/openapi.json`
-- **Authentication Scheme**: **None required** (open analytical service; CORS restricted via `FREIGHTIQ_CORS_ORIGINS`, defaulting to `http://localhost:5173,http://localhost:5174` for `GET`, `POST`, `OPTIONS`).
-- **Client Timeout Contract (`src/lib/api.ts`)**: Browser `fetch` requests enforce an `8000ms` (`TIMEOUT_MS`) `AbortController` deadline. If the backend times out or returns a non-2xx status, `ApiError` is thrown and caught by `useApiResource`, which activates deterministic offline fallbacks (`src/lib/fallbacks.ts`).
-- **Zero-Network Request Path**: All endpoints read exclusively from the local SQLite WAL cache (`backend/data/cache.db`), pre-loaded `ProjectionBundle` pickles, and committed berth CSVs.
+- [Base URL, CORS and Transport Semantics](#base-url-cors-and-transport-semantics)
+- [Endpoint Summary](#endpoint-summary)
+- [Health and Reference Endpoints](#health-and-reference-endpoints)
+  - [GET /api/health](#get-apihealth)
+  - [GET /api/ports](#get-apiports)
+  - [GET /api/ports/{port_key}/berths](#get-apiportsport_keyberths)
+- [Decision and Forecasting Endpoints](#decision-and-forecasting-endpoints)
+  - [POST /api/match](#post-apimatch)
+  - [POST /api/forecast](#post-apiforecast)
+  - [POST /api/contract](#post-apicontract)
+  - [POST /api/contract/multiport](#post-apicontractmultiport)
+  - [GET /api/ports/catalog and POST /api/evaluate](#get-apiportscatalog-and-post-apievaluate)
+- [Time-Series and Data Health Endpoints](#time-series-and-data-health-endpoints)
+  - [GET /api/series and GET /api/series/metrics](#get-apiseries-and-get-apiseriesmetrics)
+  - [GET /api/data/status and POST /api/data/refresh](#get-apidatastatus-and-post-apidatarefresh)
 
----
+</details>
 
-## 2. Endpoint Summary Table
+<br>
 
-| Method | Path | Router (`backend/app/routers/`) | Tag | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | `main.py` | `meta` | Service liveness check and `offline_mode` status |
-| `GET` | `/api/ports` | `ports.py` | `reference` | All discharge/loading ports, berths, lighterage nodes, vessel specs, and live congestion |
-| `GET` | `/api/ports/{port_key}/berths` | `ports.py` | `reference` | Berth-level dimensions, drafts, commodities, and provenance URLs for one port |
-| `GET` | `/api/ports/catalog` | `evaluate.py` | `evaluate` | Flat port catalog in the evaluator vocabulary (`PPA`, `VIZAG`, `HAY_POINT`, etc.) |
-| `POST` | `/api/match` | `match.py` | `match` | Evaluates all 4 vessel classes against berth limits and lighterage nodes for a cargo parcel |
-| `POST` | `/api/forecast` | `forecast.py` | `forecast` | Log-SARIMAX rate projection (`30`/`90`/`180`d), `p80`/`p95` bands, driver contributions, and what-if overrides |
-| `POST` | `/api/contract` | `contract.py` | `contract` | Multi-voyage Spot vs. CVC vs. Period Time Charter (`ptc`) comparison in `₹ Crore` and `USD/t` |
-| `POST` | `/api/contract/multiport` | `contract.py` | `contract` | Optimizes splitting a single parcel across two East Coast discharge ports |
-| `POST` | `/api/evaluate` | `evaluate.py` | `evaluate` | Compatibility Spot vs. CVC evaluator with `p10`/`p50`/`p90` voyage breakdowns and lighterage plan |
-| `GET` | `/api/series` | `series.py` | `series` | Raw cached time-series observations by metric list or namespace prefix |
-| `GET` | `/api/series/metrics` | `series.py` | `series` | Lists all available metric names grouped by adapter namespace |
-| `GET` | `/api/data/status` | `status.py` | `data` | Per-adapter freshness, staleness (`is_stale`), proxy flags (`is_proxy`), and startup validation notes |
-| `POST` | `/api/data/refresh` | `status.py` | `data` | Triggers an immediate synchronous run of `ingest.refresh_all()` across all adapters |
+## Base URL, CORS and Transport Semantics
 
----
+- **Default Base URL**: `http://localhost:8000` (configured via `VITE_API_BASE` on the frontend and `FREIGHTIQ_API_PORT` in `./run.sh`).
+- **Interactive OpenAPI Docs**: Swagger UI at `/docs`, ReDoc at `/redoc`, and schema JSON at `/openapi.json`.
+- **Authentication**: None required. CORS is restricted by `FREIGHTIQ_CORS_ORIGINS` (defaults to `http://localhost:5173,http://localhost:5174` for `GET`, `POST`, and `OPTIONS`).
+- **Client Timeout (`src/lib/api.ts`)**: Browser `fetch` calls enforce an `8000ms` `AbortController` timeout. On timeout or non-2xx responses, `useApiResource` switches to deterministic fallbacks (`src/lib/fallbacks.ts`).
 
-## 3. Detailed Endpoint Specifications
+> [!NOTE]
+> All request handlers obey a strict **zero-network-on-request-path** invariant: they read exclusively from `backend/data/cache.db`, pre-loaded `ProjectionBundle` pickles, and committed port/reference CSVs.
 
-### 3.1 `GET /api/health`
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
-Returns service liveness and whether `FREIGHTIQ_OFFLINE` is active.
+## Endpoint Summary
 
-**Response `200 OK`:**
+| Method & Path | Router | Tag | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET /api/health` | `main.py` | `meta` | Service liveness check and `offline_mode` flag |
+| `GET /api/ports` | `ports.py` | `reference` | All ports, berths, lighterage nodes, vessel specs, and congestion |
+| `GET /api/ports/{port_key}/berths` | `ports.py` | `reference` | Berth dimensions, drafts, commodities, and provenance for one port |
+| `GET /api/ports/catalog` | `evaluate.py` | `evaluate` | Flat port catalog in uppercase evaluator codes (`PPA`, `VIZAG`, etc.) |
+| `POST /api/match` | `match.py` | `match` | Evaluates all 4 vessel classes against berths and lighterage nodes |
+| `POST /api/forecast` | `forecast.py` | `forecast` | Log-SARIMAX rate projection (`30`/`90`/`180`d), `p80`/`p95` bands & drivers |
+| `POST /api/contract` | `contract.py` | `contract` | Multi-voyage Spot vs. CVC vs. Period Time Charter (`ptc`) comparison |
+| `POST /api/contract/multiport` | `contract.py` | `contract` | Optimizes splitting a single parcel across two discharge ports |
+| `POST /api/evaluate` | `evaluate.py` | `evaluate` | Compatibility Spot vs. CVC evaluator with `p10`/`p50`/`p90` voyage rates |
+| `GET /api/series` | `series.py` | `series` | Cached time-series observations by metric list or prefix |
+| `GET /api/series/metrics` | `series.py` | `series` | Available metric names grouped by adapter namespace |
+| `GET /api/data/status` | `status.py` | `data` | Per-adapter freshness, `is_stale`, `is_proxy`, and startup warnings |
+| `POST /api/data/refresh` | `status.py` | `data` | Triggers an immediate synchronous run of `ingest.refresh_all()` |
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
+
+## Health and Reference Endpoints
+
+### `GET /api/health`
+
+Returns service liveness and whether `FREIGHTIQ_OFFLINE` is enabled.
 
 ```json
 {
   "status": "ok",
   "offline_mode": false
 }
-
 ```
 
----
+### `GET /api/ports`
 
-### 3.2 `GET /api/ports`
+Returns all East Coast India discharge ports (`paradip`, `vizag`, `gangavaram`, `gopalpur`, `dhamra`, `sagar-sandheads`, `haldia`) with constituent berths from `berths.csv`, lighterage anchorages from `lighterage_nodes.csv`, live congestion, global loading ports, and vessel specs.
 
-Returns all East Coast India discharge ports (`paradip`, `vizag`, `gangavaram`, `gopalpur`, `dhamra`, `sagar-sandheads`, `haldia`) with their constituent berths from `berths.csv`, lighterage anchorages from `lighterage_nodes.csv`, live congestion (`wait_days`, `vessels_at_anchor`), global loading ports, and vessel class specifications.
-
-**Response `200 OK` (abbreviated):**
+<details>
+<summary><b>Sample 200 OK Response (Abbreviated)</b></summary>
 
 ```json
 {
   "as_of": "2026-10-28T16:50:00+00:00",
   "sources_stale": [],
   "provenance": {
-    "berth_rows": 21,
-    "lighterage_rows": 3
+    "berth_rows": 27,
+    "lighterage_rows": 2
   },
   "commodities": ["coking_coal", "fertilizer", "general", "iron_ore", "limestone", "thermal_coal"],
   "discharge_ports": [
@@ -121,18 +139,20 @@ Returns all East Coast India discharge ports (`paradip`, `vizag`, `gangavaram`, 
     "Capesize": {"dwt": 180000, "loa_m": 292.0, "beam_m": 45.0, "laden_draft_m": 18.2}
   }
 }
-
 ```
 
----
+</details>
 
-### 3.3 `GET /api/ports/{port_key}/berths`
+### `GET /api/ports/{port_key}/berths`
 
-Returns all berths and lighterage nodes for a single port. Accepts either slug (`vizag`, `paradip`, `haldia`) or canonical name (`Visakhapatnam`, `Paradip`, `Haldia`).
+Returns all berths and lighterage nodes for a single port. Accepts either a slug (`vizag`, `paradip`, `haldia`) or canonical name (`Visakhapatnam`, `Paradip`, `Haldia`). Returns `404 Not Found` if no berth or anchorage data exists for `port_key`.
 
-**Example Request:** `GET /api/ports/haldia/berths`
+<details>
+<summary><b>Sample Request &amp; 200 OK Response (Haldia)</b></summary>
 
-**Response `200 OK`:**
+```http
+GET /api/ports/haldia/berths
+```
 
 ```json
 {
@@ -165,28 +185,25 @@ Returns all berths and lighterage nodes for a single port. Accepts either slug (
   ],
   "provenance": {}
 }
-
 ```
 
-**Error Responses:**
-- `404 Not Found`: `{"detail": "no berth or anchorage data for 'unknown_port'"}`
+</details>
 
----
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
-### 3.4 `POST /api/match`
+## Decision and Forecasting Endpoints
 
-Runs all four vessel classes (`Handysize`, `Supramax`, `Panamax`, `Capesize`) through `resolve_berth()` for a given discharge port, commodity, and parcel tonnage, ranking `ACCEPT_ALL_TIDE` ahead of `ACCEPT_HIGH_TIDE_ONLY` ahead of `REJECT`.
+### `POST /api/match`
 
-**Request Schema (`MatchRequest`):**
-| Field | Type | Default | Constraints | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `discharge_port_id` | `str` | Required | Valid port slug or name | e.g., `"vizag"`, `"paradip"`, `"haldia"` |
-| `cargo_tonnes` | `int` | Required | `> 0`, `<= 400000` | Parcel size in metric tonnes |
-| `load_port_id` | `str \| null` | `null` | Optional | Load port slug |
-| `commodity` | `str` | `"thermal_coal"` | Normalised commodity | `"thermal_coal"`, `"coking_coal"`, `"iron_ore"`, `"limestone"`, `"fertilizer"` |
-| `vessel_draft_m` | `float \| null` | `null` | `> 0`, `<= 30` | Optional explicit draft override in meters |
+Evaluates all four vessel classes (`Handysize`, `Supramax`, `Panamax`, `Capesize`) through `resolve_berth()` for a cargo parcel and ranks `ACCEPT_ALL_TIDE` ahead of `ACCEPT_HIGH_TIDE_ONLY` ahead of `REJECT`.
 
-**Concrete Request Payload:**
+| Field | Type & Default | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `discharge_port_id` | `str` (Required) | Valid slug or name | Target port, e.g., `"vizag"`, `"paradip"`, `"haldia"` |
+| `cargo_tonnes` | `int` (Required) | `> 0`, `<= 400000` | Parcel size in metric tonnes |
+| `load_port_id` | `str \| null` (`null`) | Optional | Load port slug |
+| `commodity` | `str` (`"thermal_coal"`) | Normalised commodity | `"thermal_coal"`, `"coking_coal"`, `"iron_ore"`, `"limestone"`, `"fertilizer"` |
+| `vessel_draft_m` | `float \| null` (`null`) | `> 0`, `<= 30` | Optional explicit draft override in meters |
 
 ```json
 {
@@ -194,10 +211,10 @@ Runs all four vessel classes (`Handysize`, `Supramax`, `Panamax`, `Capesize`) th
   "cargo_tonnes": 52000,
   "commodity": "thermal_coal"
 }
-
 ```
 
-**Response `200 OK` (`MatchResponse`):**
+<details>
+<summary><b>Sample 200 OK Response (Haldia + Sandheads Lighterage Plan)</b></summary>
 
 ```json
 {
@@ -237,28 +254,24 @@ Runs all four vessel classes (`Handysize`, `Supramax`, `Panamax`, `Capesize`) th
     }
   ]
 }
-
 ```
 
-**Error Responses:**
-- `404 Not Found`: Unknown `discharge_port_id`.
-- `422 Unprocessable Entity`: `cargo_tonnes` outside `(0, 400000]`.
+</details>
 
----
+**Error Responses**: `404 Not Found` for unknown `discharge_port_id`; `422 Unprocessable Entity` when `cargo_tonnes` is outside `(0, 400000]`.
 
-### 3.5 `POST /api/forecast`
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
-Projects daily per-tonne freight rates (`USD/tonne`) for a vessel class using the pre-trained log-SARIMAX model (`SARIMAXResults.apply(..., refit=False)`) with asymmetric `p80` and `p95` confidence bands, dollar-per-tonne exogenous driver contributions, rolling backtest accuracy metrics, and optional what-if scenario overrides.
+### `POST /api/forecast`
 
-**Request Schema (`ForecastRequest`):**
-| Field | Type | Default | Constraints | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| `vessel_class` | `Literal` | `"Supramax"` | `"Handysize" \| "Supramax" \| "Panamax" \| "Capesize"` | Target dry-bulk vessel class |
-| `horizon_days` | `Literal` | `90` | `30 \| 90 \| 180` | Forecast horizon in days |
-| `history_days` | `int` | `180` | `30 <= history_days <= 1095` | Number of historical days returned |
-| `scenario` | `dict[str, float] \| null` | `null` | Keys: `bdi`, `bunker`, `coal`, `iron_ore`, `usdinr`, `monsoon` | Optional what-if overrides in natural units (e.g., `{"bunker": 800}`) |
+Projects daily freight rates (`USD/tonne`) using the pre-trained log-SARIMAX bundle (`SARIMAXResults.apply(..., refit=False)`) with asymmetric `p80` and `p95` confidence intervals, driver contributions, rolling backtest accuracy, and optional what-if overrides.
 
-**Concrete Request Payload:**
+| Field | Type & Default | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `vessel_class` | `Literal` (`"Supramax"`) | `"Handysize" \| "Supramax" \| "Panamax" \| "Capesize"` | Target dry-bulk vessel class |
+| `horizon_days` | `Literal` (`90`) | `30 \| 90 \| 180` | Forecast horizon in days |
+| `history_days` | `int` (`180`) | `30 <= history_days <= 1095` | Historical window returned |
+| `scenario` | `dict[str, float] \| null` (`null`) | Keys: `bdi`, `bunker`, `coal`, `iron_ore`, `usdinr`, `monsoon` | What-if overrides in natural units |
 
 ```json
 {
@@ -270,10 +283,10 @@ Projects daily per-tonne freight rates (`USD/tonne`) for a vessel class using th
     "coal": 135.0
   }
 }
-
 ```
 
-**Response `200 OK` (`ForecastResponse`):**
+<details>
+<summary><b>Sample 200 OK Response (`ForecastResponse`)</b></summary>
 
 ```json
 {
@@ -324,20 +337,18 @@ Projects daily per-tonne freight rates (`USD/tonne`) for a vessel class using th
     "log_bdi excluded from this class's regressors: it derives the target"
   ]
 }
-
 ```
 
-**Error & Fallback Behavior:**
-- If no pickle exists for `vessel_class`, returns `200 OK` with `"model": "naive-fallback"` (random-walk band widening with $\sqrt{t}$) and an explanatory note in `notes`.
-- `503 Service Unavailable`: If `cache.db` has zero observations for the requested class.
+</details>
 
----
+> [!TIP]
+> If a model pickle is missing for `vessel_class`, `/api/forecast` still returns `200 OK` with `"model": "naive-fallback"` (random-walk intervals widening with $\sqrt{t}$) and an explanatory note. Returns `503 Service Unavailable` only if `cache.db` has zero observations for the class.
 
-### 3.6 `POST /api/contract`
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
+
+### `POST /api/contract`
 
 Prices a multi-voyage bulk cargo import programme across **Spot**, **Consecutive Voyage Charter (CVC)**, and **Period Time Charter (`ptc`)**, spacing voyage departures by the resolved berth and lighterage turnaround time.
-
-**Request Schema (`ContractRequest`):**
 
 ```json
 {
@@ -351,10 +362,10 @@ Prices a multi-voyage bulk cargo import programme across **Spot**, **Consecutive
   "demurrage_usd_per_day": 22000.0,
   "cvc_discount_pct": 5.0
 }
-
 ```
 
-**Response `200 OK` (`ContractResponse`):**
+<details>
+<summary><b>Sample 200 OK Response (`ContractResponse`)</b></summary>
 
 ```json
 {
@@ -393,16 +404,13 @@ Prices a multi-voyage bulk cargo import programme across **Spot**, **Consecutive
   "as_of": "2026-10-28T16:50:00+00:00",
   "sources_stale": []
 }
-
 ```
 
----
+</details>
 
-### 3.7 `POST /api/contract/multiport`
+### `POST /api/contract/multiport`
 
-Evaluates splitting a single parcel across two discharge ports (e.g., discharging part cargo at deep-water **Gangavaram** so the lightened vessel can enter shallow-draft **Haldia** without barge lighterage).
-
-**Request Payload (`MultiPortRequest`):**
+Evaluates splitting a single cargo parcel across two discharge ports (for example, discharging part cargo at deep-water **Gangavaram** so the lightened vessel enters shallow-draft **Haldia** without barge lighterage). Returns single-port vs. two-port split cost breakdowns, optimal split tonnage, resulting arrival draft at port 2, and net savings in USD and `₹ Crore`.
 
 ```json
 {
@@ -413,18 +421,11 @@ Evaluates splitting a single parcel across two discharge ports (e.g., dischargin
   "total_tonnes": 72000,
   "demurrage_usd_per_day": 22000.0
 }
-
 ```
 
-**Response `200 OK`:** Returns single-port vs. two-port split cost breakdowns, optimal split tonnage at port 1 vs. port 2, resulting arrival draft at port 2, and net savings in USD and `₹ Crore`.
+### `GET /api/ports/catalog` and `POST /api/evaluate`
 
----
-
-### 3.8 `GET /api/ports/catalog` & `POST /api/evaluate`
-
-Compatibility endpoints backing the `Evaluate.tsx` page using uppercase port/vessel codes (`PPA`, `VIZAG`, `GANGAVARAM`, `GOPALPUR`, `DHAMRA`, `HALDIA`, `HAY_POINT`, `NEWCASTLE`, `TABONEO`, `MAPUTO`, `BALTIMORE` and `HANDYSIZE`, `SUPRAMAX`, `PANAMAX`, `CAPESIZE`).
-
-**`POST /api/evaluate` Request Payload (`EvaluateRequest`):**
+Compatibility endpoints backing `Evaluate.tsx` and `Map.tsx` using uppercase port and vessel codes (`PPA`, `VIZAG`, `GANGAVARAM`, `GOPALPUR`, `DHAMRA`, `HALDIA`, `HAY_POINT`, `NEWCASTLE`, `TABONEO`, `MAPUTO`, `BALTIMORE`, and `HANDYSIZE`–`CAPESIZE`). Returns `is_cvc_favorable`, `spot_total_usd`, `cvc_total_usd`, `base_case_delta_cr`, `breakeven_spot_rate`, `breakeven_probability_pct`, `p10_rates`/`p50_rates`/`p90_rates`, per-voyage breakdowns, and `lighterage_plan`.
 
 ```json
 {
@@ -435,26 +436,29 @@ Compatibility endpoints backing the `Evaluate.tsx` page using uppercase port/ves
   "num_voyages": 4,
   "cvc_discount_pct": 5.0
 }
-
 ```
 
-**Response `200 OK`:** Returns `is_cvc_favorable`, `locked_cvc_rate`, `average_spot_rate`, `spot_total_usd`, `cvc_total_usd`, `base_case_delta_usd`, `base_case_delta_inr`, `base_case_delta_cr`, `breakeven_spot_rate`, `breakeven_probability_pct`, `p10_rates`, `p50_rates`, `p90_rates`, per-voyage breakdown (`voyages`), and `lighterage_plan`.
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
----
+## Time-Series and Data Health Endpoints
 
-### 3.9 `GET /api/series` & `GET /api/series/metrics`
+### `GET /api/series` and `GET /api/series/metrics`
 
-Query raw cached time-series observations from `cache.db`.
+Queries cached time-series observations from `cache.db` (or lists all metric names grouped by adapter namespace via `/api/series/metrics`).
 
-**Query Parameters for `GET /api/series`:**
-- `metrics` (`str`, optional): Comma-separated metric names (max `40`), e.g. `baltic.bdi,bunker.vlsfo.singapore`.
-- `prefix` (`str`, optional): Metric namespace prefix, e.g. `congestion` or `freight.rate`.
-- `days` (`int`, default `365`, range `1`–`1825`): Lookback window in days.
-- `latest_only` (`bool`, default `false`): Return only the most recent observation per metric.
+| Query Param | Type & Default | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `metrics` | `str \| null` (`null`) | Max `40` names | Comma-separated metric IDs (e.g., `baltic.bdi,bunker.vlsfo.singapore`) |
+| `prefix` | `str \| null` (`null`) | Optional | Namespace prefix filter (e.g., `congestion` or `freight.rate`) |
+| `days` | `int` (`365`) | `1` to `1825` | Lookback window in days |
+| `latest_only` | `bool` (`false`) | Boolean | Return only the latest observation per metric |
 
-**Example Request:** `GET /api/series — metrics=baltic.bdi,macro.usdinr&days=30&latest_only=true`
+```http
+GET /api/series?metrics=baltic.bdi,macro.usdinr&days=30&latest_only=true
+```
 
-**Response `200 OK`:**
+<details>
+<summary><b>Sample 200 OK Response (`SeriesResponse`)</b></summary>
 
 ```json
 {
@@ -477,16 +481,16 @@ Query raw cached time-series observations from `cache.db`.
     }
   }
 }
-
 ```
 
----
+</details>
 
-### 3.10 `GET /api/data/status` & `POST /api/data/refresh`
+### `GET /api/data/status` and `POST /api/data/refresh`
 
-Inspects per-adapter freshness, proxy status, and startup validation warnings, or triggers an on-demand ingestion cycle.
+Reports per-adapter freshness, `is_stale`, `is_proxy`, and startup validation warnings (`GET /api/data/status`), or runs an immediate synchronous `ingest.refresh_all()` across all adapters (`POST /api/data/refresh`).
 
-**`GET /api/data/status` Response `200 OK` (`DataStatusResponse`):**
+<details>
+<summary><b>Sample 200 OK Response (`DataStatusResponse`)</b></summary>
 
 ```json
 {
@@ -509,5 +513,8 @@ Inspects per-adapter freshness, proxy status, and startup validation warnings, o
     }
   ]
 }
-
 ```
+
+</details>
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>

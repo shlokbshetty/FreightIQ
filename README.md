@@ -1,120 +1,96 @@
-# FreightIQ: Predictive Maritime Freight & Chartering Optimization
+<a id="readme-top"></a>
 
-[![React](https://img.shields.io/badge/React-19.2.8%20%7C%20TypeScript_6.0-61DAFB — style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%20%7C%20Python_3.12-009688 — style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![SARIMAX](https://img.shields.io/badge/Forecasting-Statsmodels_SARIMAX%20%7C%20GBR-7c3aed — style=for-the-badge)](https://www.statsmodels.org/)
-[![Leaflet](https://img.shields.io/badge/Geospatial-React--Leaflet_5.0-199900 — style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
-[![Recharts](https://img.shields.io/badge/Analytics-Recharts_3.10-22b5bf — style=for-the-badge)](https://recharts.org/)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg — style=for-the-badge)](LICENSE)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/header-dark.svg">
+    <img alt="FreightIQ — Offline-resilient maritime freight forecasting and bulk vessel-chartering optimization" src="docs/assets/header-light.svg" width="100%">
+  </picture>
+</p>
 
-**FreightIQ** (`SIH_Freight-Forecasting`) is an offline-resilient maritime freight forecasting and bulk vessel-chartering decision platform engineered for dry-bulk cargo imports (thermal coal, coking coal, iron ore, limestone, fertilizers) across India's East Coast ports (**Paradip, Visakhapatnam, Gangavaram, Dhamra, Gopalpur, Haldia, and Sagar/Sandheads**). It pairs a **React 19 + TypeScript 6.0** analytical command deck with a **FastAPI + Statsmodels SARIMAX** quantitative backend that forecasts vessel-class freight rates (`Handysize`, `Supramax`, `Panamax`, `Capesize`) over 30-, 90-, and 180-day horizons, resolves berth-level physical compatibility with tidal and lighterage economics, and prices **Spot vs. Consecutive Voyage Charter (CVC) vs. Period Time Charter (PTC)** structures in both USD and Indian Rupee Crores (`₹ Cr`).
+<p align="center">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-9d5d2b?style=for-the-badge"></a>
+  <a href="https://react.dev/"><img alt="React 19 and TypeScript 6" src="https://img.shields.io/badge/Frontend-React_19_%7C_TS_6-2563eb?style=for-the-badge&logo=react&logoColor=white"></a>
+  <a href="https://fastapi.tiangolo.com/"><img alt="FastAPI and Python 3.11-3.13" src="https://img.shields.io/badge/Backend-FastAPI_%7C_Python_3.12-127a46?style=for-the-badge&logo=fastapi&logoColor=white"></a>
+  <a href="https://www.statsmodels.org/"><img alt="Statsmodels SARIMAX" src="https://img.shields.io/badge/Econometrics-SARIMAX(1%2C1%2C1)-6d28d9?style=for-the-badge"></a>
+  <a href="CHANGELOG.md"><img alt="Release v0.2.0" src="https://img.shields.io/badge/Version-v0.2.0-c87941?style=for-the-badge"></a>
+</p>
 
----
+<p align="center">
+  <a href="docs/README.md">Docs</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/API.md">API Reference</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-## System Architecture Overview
+<br>
 
-```mermaid
-flowchart TD
-    subgraph ClientTier ["1. Maritime Client & Mapping UI (:5173)"]
-        MaritimeSPA["React 19 Maritime SPA<br/>(Vite 8 + Tailwind CSS + Lucide)"]
-        PortMap["Interactive Leaflet Map<br/>(PortMap.tsx + CartoDB Nautical Tiles)"]
-        StemPlanner["Multi-Port Stem Planner<br/>(Parcel Allocation & Demurrage Analyzer)"]
-        ForecastCharts["Forecast & Macro Strip<br/>(Charter Rate Projections & Indicators)"]
-    end
+# What is FreightIQ?
 
-    subgraph GatewayTier ["2. API Gateway & Validation Layer (:8000)"]
-        FastAPIGateway["FastAPI REST API Server<br/>(13 Endpoints + Pydantic v2 Contracts)"]
-        VesselMatcher["Vessel Parameter Matcher<br/>(Capesize, Panamax, Supramax, Handymax)"]
-        RateCache["In-Memory Rate & Session Cache<br/>(Historical Series & Result Buffers)"]
-    end
+**FreightIQ** (`SIH_Freight-Forecasting`) is an offline-resilient maritime freight forecasting and bulk vessel-chartering platform built for dry-bulk imports along India's East Coast (**Paradip, Visakhapatnam, Gangavaram, Dhamra, Gopalpur, Haldia, and Sagar/Sandheads**).
 
-    subgraph EngineTier ["3. Econometric & Hydrographic Engines"]
-        SARIMAXEngine["Two-Stage SARIMAX(1,1,1)<br/>(log(rate) Model + Z-Scored Exogenous Regressors)"]
-        BerthResolver["Hydrographic Berth Resolver<br/>(resolver.py 5-Step Draft & Tide Cascade)"]
-        LighterageOptimizer["Multi-Port Split & Lighterage<br/>(Sandheads & Sagar Offshore Transshipment)"]
-    end
+It pairs a **React 19 + TypeScript 6** command deck with a **FastAPI + Statsmodels SARIMAX** quantitative backend to forecast per-tonne freight rates across `Handysize`, `Supramax`, `Panamax`, and `Capesize` classes over 30-, 90-, and 180-day horizons. Every fixture evaluation resolves berth-level physical compatibility with tidal windows and anchorage lighterage, then compares **Spot**, **Consecutive Voyage Charter (CVC)**, and **Period Time Charter (PTC)** structures in USD and Indian Rupee Crores (`₹ Cr`).
 
-    subgraph DataTier ["4. Physical Ports, Time-Series & Market Feeds"]
-        BerthsCSV[("Indian Port & Berth Specs<br/>(data/berths.csv & lighterage_nodes.csv)")]
-        FreightSeries[("Historical Freight Rates<br/>(data/freight_rates.csv 10+ Years History)")]
-        MarketFeeds["Live Market Ingestion<br/>(Yahoo Finance BZ=F, FRED Brent, Stooq INR=X)"]
-    end
+<details open>
+<summary><b>📑 Table of Contents</b></summary>
 
-    MaritimeSPA --> PortMap
-    MaritimeSPA --> StemPlanner
-    MaritimeSPA --> ForecastCharts
+- [Key Features](#key-features)
+- [Quick Start](#quick-start)
+- [Architecture Overview](#architecture-overview)
+- [Usage Examples](#usage-examples)
+- [Configuration](#configuration)
+- [Roadmap and Contributing](#roadmap-and-contributing)
+- [License and Acknowledgements](#license-and-acknowledgements)
 
-    MaritimeSPA -->|REST Requests| FastAPIGateway
-    FastAPIGateway --> VesselMatcher
-    FastAPIGateway --> RateCache
+</details>
 
-    VesselMatcher --> SARIMAXEngine
-    FastAPIGateway --> BerthResolver
-    FastAPIGateway --> LighterageOptimizer
+<br>
 
-    SARIMAXEngine --> FreightSeries
-    SARIMAXEngine --> MarketFeeds
-    BerthResolver --> BerthsCSV
-    LighterageOptimizer --> BerthsCSV
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/divider-dark.svg">
+    <img alt="Section divider" src="docs/assets/divider-light.svg" width="100%">
+  </picture>
+</p>
 
-```
+## Key Features
 
-FreightIQ is structured around a strict **zero-network-on-request-path** architecture across five tiers:
-1. **React 19 Operational Command Deck (`src/`)**: Ten specialized analytical views (`CommandCenter`, `Map`, `Forecast`, `Matcher`, `ContractComparison`, `Evaluate`, `MarketTiming`, `IdlePlanner`, `RiskAlerts`, `VoyageEditor`) backed by `useApiResource` with an 8-second `AbortController` timeout and automatic client-side fallback (`src/lib/fallbacks.ts`) when the backend is unreachable.
-2. **FastAPI Async Gateway (`backend/app/`)**: Seven modular routers (`ports`, `match`, `forecast`, `contract`, `evaluate`, `series`, `status`) serving strictly from local SQLite WAL cache and pre-fitted model bundles.
-3. **Quantitative Forecasting, Berth & Costing Engines**:
-   - **Log-Space SARIMAX Engine (`backend/models/project.py`)**: Fits `SARIMAX(1, 1, 1)` models with z-scored exogenous regressors (`log_bdi`, `log_gogl`, `log_sblk`, `log_bunker`, `log_coal`, `log_iron_ore`, `log_usdinr`, `monsoon`, and annual Fourier terms `month_sin`, `month_cos`), applying the Kalman filter (`SARIMAXResults.apply(..., refit=False)`) at request time without re-estimating parameters.
-   - **Berth-Level Physical & Lighterage Resolver (`backend/data/ports/resolver.py`)**: Evaluates vessel LOA, beam, commodity handling, and immersion draft (`TONNES_PER_CM`) against individual berth limits (`berths.csv`) and lighterage anchorages (`lighterage_nodes.csv`), returning commercially distinct `ACCEPT_ALL_TIDE`, `ACCEPT_HIGH_TIDE_ONLY`, or `REJECT` verdicts.
-   - **Voyage Costing & CVC/PTC Arbiter (`backend/app/costing.py` & `engine/`)**: Prices multi-voyage import programmes across Spot, CVC (with BAF hedge and queue reduction), and Period Time Charter (PTC), including multi-port split discharges (`/api/contract/multiport`).
-4. **Failure-Isolated Ingestion Adapters (`backend/data/adapters/`)**: Background `APScheduler` jobs pull TradingEconomics (`BDIY:IND`), Yahoo Finance (`GOGL`, `SBLK`, `MTF=F`, `TIO=F`), FRED (`DEXINUS`, `DEXUSAL`, `PCOALAUUSDM`), Open-Meteo marine weather, and reference CSV/JSON feeds via `SourceAdapter.safe_fetch()`.
-5. **SQLite WAL Cache & Committed Snapshot (`backend/data/cache.db` & `snapshot.json`)**: On cold boot, `ingest.bootstrap()` seeds `cache.db` from the committed `data/snapshot.json` so every endpoint and model training script (`train.py`) works 100% offline.
-
-For full architectural details, mathematical formulations, and data provenance rules, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
----
-
-## Prerequisites
-
-| Requirement | Version / Details |
+| Capability | Description |
 | :--- | :--- |
-| **Python** | **CPython `3.11`, `3.12`, or `3.13`** (Preferred: `3.12`; avoids compiling `statsmodels`/`pandas` from source on 3.14) |
-| **Node.js & npm** | **Node.js `v18.0+` / `v20+`** and `npm` |
-| **Optional Package Manager** | `uv` (automatically detected by `./run.sh` to provision CPython 3.12 virtualenvs) |
-| **External API Keys** | **None required** (all feeds are unauthenticated or degrade gracefully to cached snapshot data) |
+| **📈 Log-Space SARIMAX Forecasting** | Fits `SARIMAX(1, 1, 1)` on `log(rate)` with z-scored exogenous drivers, annual Fourier terms, and Bay of Bengal monsoon indicators to emit asymmetric `p80` and `p95` bands. |
+| **⚓ Berth-Level Hydrographic Resolver** | Evaluates 27 East Coast berths and 2 lighterage anchorages by commodity, LOA, beam, under-keel clearance (`0.4 m`), and tidal windows (`ACCEPT_ALL_TIDE`, `ACCEPT_HIGH_TIDE_ONLY`, `REJECT`). |
+| **⚖️ 3-Way Chartering Arbiter** | Compares multi-voyage **Spot**, **CVC** (volume discount, 70% BAF hedge, 45% queue reduction), and **Period TC** costs in `₹ Cr` alongside analytical break-even spot rates. |
+| **🚢 Multi-Port Split & Lighterage** | Prices offshore transshipment via Sandheads or Sagar (`TONNES_PER_CM`) and evaluates two-port cargo splits (e.g., Gangavaram + Haldia) to avoid riverine draft limits. |
+| **🔌 Zero-Network Offline Resilience** | Request handlers read strictly from a local SQLite WAL cache (`cache.db`) seeded from a committed `snapshot.json`, while the UI degrades to deterministic client fallbacks after an 8s timeout. |
+| **🗺️ 10-View Maritime Command Deck** | Interactive React-Leaflet East Coast route map, Recharts confidence-band projections, what-if macro sliders, market timing, idle planner, and source freshness telemetry. |
 
----
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
-## Step-by-Step Local Setup & Execution
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/divider-dark.svg">
+    <img alt="Section divider" src="docs/assets/divider-light.svg" width="100%">
+  </picture>
+</p>
 
-### Option A: One-Command Orchestrated Launch (`./run.sh`)
+## Quick Start
 
-The repository includes an idempotent process-group orchestrator (`./run.sh`) that provisions `backend/.venv`, installs Python and npm dependencies, fits the SARIMAX models if pickles are missing, and launches both the FastAPI backend (`:8000`) and Vite dashboard (`:5173`):
+> [!IMPORTANT]
+> Use **CPython 3.11, 3.12, or 3.13** (3.12 recommended) and **Node.js 18+**. Avoid Python 3.14 for the backend virtualenv because `statsmodels` and `pandas` binary wheels may not be available and can trigger slow source builds.
+
+### Option A: One-Command Launch (macOS / Linux / Git Bash)
 
 ```bash
-
-# Full setup, offline model training (if needed), and concurrent launch
-
+git clone https://github.com/shlokbshetty/SIH_Freight-Forecasting.git
+cd SIH_Freight-Forecasting
+cp .env.example .env
 ./run.sh
-
-# Useful flags:
-
-./run.sh --setup      # Install dependencies and train models, then exit
-
-./run.sh --backend    # Run FastAPI service only (:8000)
-
-./run.sh --frontend   # Run React Vite dashboard only (:5173)
-
-./run.sh --offline    # Run with FREIGHTIQ_OFFLINE=1 (blocks all outbound network calls)
-
-./run.sh --retrain    # Refit all SARIMAX pickles before starting
-
-./run.sh --test       # Execute backend pytest suite + frontend tsc, oxlint, and vite build
-
-./run.sh --stop       # Terminate any processes listening on :8000 and :5173
-
 ```
 
-### Option B: Manual Step-by-Step Setup (Windows PowerShell / Linux / macOS)
+The orchestrator creates `backend/.venv`, installs dependencies, trains the four SARIMAX pickles from the committed snapshot if missing, and launches FastAPI on `:8000` plus Vite on `:5173`.
+
+<details>
+<summary><b>Option B: Manual Setup (Windows PowerShell / Linux / macOS) &amp; Orchestrator Flags</b></summary>
 
 #### 1. Backend Setup & Model Training
 
@@ -122,107 +98,157 @@ The repository includes an idempotent process-group orchestrator (`./run.sh`) th
 cd backend
 python -m venv .venv
 
-# Activate virtual environment:
-
-# Windows PowerShell:
-
-.\.venv\Scripts\Activate.ps1
-
-# Linux / macOS:
-
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# Linux / macOS:      source .venv/bin/activate
 source .venv/bin/activate
 
-# Install runtime and test dependencies
-
 pip install -r requirements-dev.txt
-
-# Fit SARIMAX models for all 4 vessel classes from the committed snapshot
-
 python train.py
-
-# Start the FastAPI server on port 8000
-
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-
 ```
 
-Open `http://localhost:8000/docs` for the interactive OpenAPI / Swagger UI.
-
-#### 2. Frontend Setup & Launch
-
-In a second terminal at the repository root:
+#### 2. Frontend Setup (Second Terminal at Repo Root)
 
 ```bash
-
-# Copy environment template (defaults to VITE_API_BASE=http://localhost:8000)
-
 cp .env.example .env
-
-# Install dependencies and start Vite dev server on port 5173
-
 npm install
 npm run dev
-
 ```
 
-Open `http://localhost:5173` in your browser.
-
----
-
-## Build, Verification & Testing Commands
+#### 3. `./run.sh` Flags & Test Verification
 
 ```bash
-
-# 1. Run backend pytest suite (berth resolution, economics, ingestion, invariants)
-
-cd backend && pytest tests -q
-
-# 2. Run root-level engine & property-based (Hypothesis) test suites
-
-pytest tests -q
-
-# 3. Type-check TypeScript (6.0), run Oxlint, and build production bundle
-
-npm run lint
-npm run build
-
+./run.sh --setup      # Install dependencies and train models, then exit
+./run.sh --offline    # Block all outbound network calls (FREIGHTIQ_OFFLINE=1)
+./run.sh --retrain    # Refit all SARIMAX pickles before starting
+./run.sh --test       # Run backend pytest, root Hypothesis suite, oxlint, and vite build
+./run.sh --stop       # Terminate listeners on ports 8000 and 5173
 ```
 
----
+</details>
 
-## Configuration Mapping
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
-All runtime parameters are controlled via environment variables (`backend/app/config.py` and `.env.example`):
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/divider-dark.svg">
+    <img alt="Section divider" src="docs/assets/divider-light.svg" width="100%">
+  </picture>
+</p>
 
-| Environment Variable | Default Value | Tier | Description |
+## Architecture Overview
+
+<br>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/system-overview-dark.svg">
+    <img alt="FreightIQ four-tier architecture diagram showing React UI, FastAPI gateway, SARIMAX and berth engines, and offline-first SQLite cache" src="docs/diagrams/system-overview-light.svg" width="100%">
+  </picture>
+</p>
+
+FreightIQ separates slow background ingestion from latency-sensitive decision endpoints: scheduled adapters populate a local SQLite WAL cache (`cache.db`), while FastAPI handlers read only from pre-loaded SARIMAX pickles, cached series, and committed berth CSVs. If the API server is unavailable, the React client falls back after 8 seconds to deterministic local calculations in `src/lib/fallbacks.ts`.
+
+For mathematical formulations, circularity guards, and end-to-end data flows, read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) or browse the [Documentation Hub](docs/README.md).
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/divider-dark.svg">
+    <img alt="Section divider" src="docs/assets/divider-light.svg" width="100%">
+  </picture>
+</p>
+
+## Usage Examples
+
+Once the backend is running at `http://localhost:8000` (interactive Swagger UI at `/docs`), query forecasts, berth compatibility, and charter comparisons directly:
+
+```bash
+# 1. Forecast 90-day Panamax rates with a bunker stress scenario ($720/t VLSFO)
+curl -s -X POST http://localhost:8000/api/forecast \
+  -H "Content-Type: application/json" \
+  -d '{"vessel_class":"Panamax","horizon_days":90,"history_days":180,"scenario":{"bunker":720.0}}'
+```
+
+```bash
+# 2. Check Haldia berth compatibility & Sandheads lighterage for a 52,000 t thermal coal parcel
+curl -s -X POST http://localhost:8000/api/match \
+  -H "Content-Type: application/json" \
+  -d '{"discharge_port_id":"haldia","cargo_tonnes":52000,"commodity":"thermal_coal"}'
+```
+
+```bash
+# 3. Compare Spot vs CVC vs Period Time Charter across 4 Supramax voyages (Newcastle -> Paradip)
+curl -s -X POST http://localhost:8000/api/contract \
+  -H "Content-Type: application/json" \
+  -d '{"load_port_id":"newcastle","discharge_port_id":"paradip","commodity":"thermal_coal","vessel_class":"Supramax","cargo_tonnes":55000,"num_voyages":4}'
+```
+
+> [!TIP]
+> To prove 100% air-gapped operation, launch with `./run.sh --offline` (or `FREIGHTIQ_OFFLINE=1 uvicorn app.main:app --port 8000`) and inspect `GET /api/data/status`.
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/divider-dark.svg">
+    <img alt="Section divider" src="docs/assets/divider-light.svg" width="100%">
+  </picture>
+</p>
+
+## Configuration
+
+FreightIQ runs out of the box with zero API keys. Core environment variables in `backend/app/config.py` and `.env.example` control ports, offline boundaries, and refresh intervals:
+
+| Variable | Default | Scope | Purpose |
 | :--- | :--- | :--- | :--- |
-| `VITE_API_BASE` | `http://localhost:8000` | Frontend | Base URL for FastAPI backend requests (`src/lib/api.ts`) |
-| `FREIGHTIQ_API_PORT` | `8000` | Orchestrator | TCP port used by `./run.sh` for Uvicorn |
-| `FREIGHTIQ_WEB_PORT` | `5173` | Orchestrator | TCP port used by `./run.sh` for Vite |
-| `FREIGHTIQ_OFFLINE` | `False` (`0`) | Backend | When `1`/`true`, blocks all outbound HTTP calls; adapters serve from `cache.db` |
-| `FREIGHTIQ_SCHEDULER` | `True` (`1`) | Backend | Enables the background `APScheduler` job (`ingest.refresh_all`) |
-| `FREIGHTIQ_REFRESH_MINUTES` | `60` | Backend | Interval in minutes between scheduled market data refreshes |
-| `FREIGHTIQ_REFRESH_ON_STARTUP` | `False` (`0`) | Backend | Whether to trigger a live network pull immediately during FastAPI startup |
-| `FREIGHTIQ_STALE_MINUTES` | `180` | Backend | Age threshold (minutes) after which `/api/data/status` flags a source as `is_stale` |
-| `FREIGHTIQ_HTTP_TIMEOUT` | `15` | Backend | Timeout in seconds for outbound adapter HTTP fetches |
-| `FREIGHTIQ_CORS_ORIGINS` | `http://localhost:5173,http://localhost:5174` | Backend | Comma-separated list of allowed CORS origins |
-| `FREIGHTIQ_CACHE_DB` | `backend/data/cache.db` | Backend | Path to the SQLite WAL observation cache |
-| `FREIGHTIQ_SNAPSHOT` | `backend/data/snapshot.json` | Backend | Path to the committed cold-boot snapshot file |
-| `FREIGHTIQ_METRICS` | `backend/models/metrics.json` | Backend | Path to the rolling-origin backtest accuracy JSON |
-| `FREIGHTIQ_AIS_FILE` | `backend/data/reference/ais_positions.csv` | Backend | Optional path to static MarineCadastre AIS CSV dump |
-| `FRED_API_KEY` | Unset (Optional) | Backend | Optional FRED API key (falls back to unauthenticated `fredgraph.csv` if unset) |
-| `TRADINGECONOMICS_KEY` | Unset (Optional) | Backend | Optional TradingEconomics credential for live `BDIY:IND` quotes |
+| `VITE_API_BASE` | `http://localhost:8000` | Frontend | Base URL for browser API requests |
+| `FREIGHTIQ_OFFLINE` | `False` (`0`) | Backend | Blocks all outbound HTTP calls; serves from `cache.db` |
+| `FREIGHTIQ_SCHEDULER` | `True` (`1`) | Backend | Enables periodic background `APScheduler` market refreshes |
+| `FREIGHTIQ_REFRESH_MINUTES` | `60` | Backend | Interval in minutes between scheduled ingestion runs |
+| `FREIGHTIQ_STALE_MINUTES` | `180` | Backend | Age threshold before `/api/data/status` marks a source stale |
+| `FREIGHTIQ_CORS_ORIGINS` | `http://localhost:5173,http://localhost:5174` | Backend | Allowed CORS origins for the React client |
 
----
+<details>
+<summary><b>Additional Path, Timeout &amp; Optional Credential Overrides</b></summary>
 
-## Documentation Index
+| Variable | Default | Scope | Purpose |
+| :--- | :--- | :--- | :--- |
+| `FREIGHTIQ_API_PORT` | `8000` | Orchestrator | FastAPI port used by `./run.sh` |
+| `FREIGHTIQ_WEB_PORT` | `5173` | Orchestrator | Vite dev server port used by `./run.sh` |
+| `FREIGHTIQ_REFRESH_ON_STARTUP` | `False` (`0`) | Backend | Triggers a live network fetch during startup when `1` |
+| `FREIGHTIQ_HTTP_TIMEOUT` | `15` | Backend | Outbound adapter HTTP timeout in seconds |
+| `FREIGHTIQ_CACHE_DB` | `backend/data/cache.db` | Backend | SQLite WAL observation store path |
+| `FREIGHTIQ_SNAPSHOT` | `backend/data/snapshot.json` | Backend | Cold-boot columnar baseline snapshot path |
+| `FREIGHTIQ_METRICS` | `backend/models/metrics.json` | Backend | Rolling-origin backtest metrics JSON path |
+| `FREIGHTIQ_AIS_FILE` | `backend/data/reference/ais_positions.csv` | Backend | Optional MarineCadastre AIS CSV path |
+| `FRED_API_KEY` | Unset (Optional) | Backend | Optional FRED key (falls back to public `fredgraph.csv`) |
+| `TRADINGECONOMICS_KEY` | Unset (Optional) | Backend | Optional TradingEconomics credential for `BDIY:IND` |
 
-- **System Architecture & Quantitative Design**: [ARCHITECTURE.md](ARCHITECTURE.md) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **REST API & Schema Specification**: [API.md](API.md) | [docs/API.md](docs/API.md)
-- **Developer Environment & Testing Guide**: [DEVELOPMENT.md](DEVELOPMENT.md)
-- **Port & Berth Data Provenance**: [backend/data/ports/PROVENANCE.md](backend/data/ports/PROVENANCE.md)
-- **Contribution Guidelines**: [CONTRIBUTING.md](CONTRIBUTING.md)
-- **Security Policy**: [SECURITY.md](SECURITY.md)
-- **Support & FAQs**: [SUPPORT.md](SUPPORT.md)
-- **Product Roadmap & Vision**: [ROADMAP.md](ROADMAP.md) | [VISION.md](VISION.md)
-- **Release Changelog**: [CHANGELOG.md](CHANGELOG.md)
+</details>
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/divider-dark.svg">
+    <img alt="Section divider" src="docs/assets/divider-light.svg" width="100%">
+  </picture>
+</p>
+
+## Roadmap and Contributing
+
+- **Product Direction & Milestones**: See [ROADMAP.md](ROADMAP.md) and [VISION.md](VISION.md) for upcoming multi-port UI overlays, hybrid quantile stacking, and MILP laycan scheduling.
+- **How to Contribute**: Read [CONTRIBUTING.md](CONTRIBUTING.md) for branching conventions, Conventional Commits, architectural invariants, and pre-commit checks (`./run.sh --test`).
+- **Developer & Support Guides**: Check [DEVELOPMENT.md](DEVELOPMENT.md), [SUPPORT.md](SUPPORT.md), and [SECURITY.md](SECURITY.md).
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
+
+## License and Acknowledgements
+
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for full terms.
+
+Port and berth physical dimensions are compiled from public Indian port-authority publications and documented with source URLs and caveats in [backend/data/ports/PROVENANCE.md](backend/data/ports/PROVENANCE.md).
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>

@@ -1,73 +1,81 @@
-# FreightIQ Developer Environment & Engineering Guide
+<a id="readme-top"></a>
 
-This guide covers local development workflows, virtual environment setup, SQLite WAL cache migrations, snapshot seeding/refresh scripts, model training (`train.py`), and testing suites for **FreightIQ** (`SIH_Freight-Forecasting`).
+# FreightIQ Developer Guide
 
----
+Local engineering setup, SQLite WAL cache management, snapshot seeding, SARIMAX model training (`train.py`), diagram generation, and verification suites for **FreightIQ** (`SIH_Freight-Forecasting`).
 
-## 1. Local Developer Environment Setup
+<details open>
+<summary><b>📑 Table of Contents</b></summary>
 
-### 1.1 Toolchain & Runtime Versions
+- [Local Environment Setup](#local-environment-setup)
+  - [Toolchain and Runtime Versions](#toolchain-and-runtime-versions)
+  - [Environment Configuration](#environment-configuration)
+  - [Python Backend Setup](#python-backend-setup)
+  - [React Frontend Setup](#react-frontend-setup)
+- [Database Schema and Snapshot Seeding](#database-schema-and-snapshot-seeding)
+  - [SQLite WAL Cache](#sqlite-wal-cache)
+  - [Cold-Boot Seeding and Refresh Scripts](#cold-boot-seeding-and-refresh-scripts)
+- [Training Forecasting Models](#training-forecasting-models)
+- [Testing, Linting and Diagram Generation](#testing-linting-and-diagram-generation)
 
-- **Python**: **CPython `3.11`, `3.12`, or `3.13`** (Recommended: `3.12`).
-  > **Important**: Avoid Python `3.14+` for the backend virtualenv (`backend/.venv`) because `statsmodels` and `pandas` binary wheels may not be published yet and will attempt a slow source compilation. `./run.sh` automatically guards against Python `3.14` and selects `python3.12` (or provisions it via `uv venv --python 3.12`).
+</details>
+
+<br>
+
+## Local Environment Setup
+
+### Toolchain and Runtime Versions
+
+> [!IMPORTANT]
+> Use **CPython 3.11, 3.12, or 3.13** (3.12 recommended) for `backend/.venv`. On Python 3.14+, `statsmodels` and `pandas` binary wheels may not be available and `pip` will attempt a slow C/Fortran build from source. `./run.sh` automatically selects `python3.12` (or provisions it via `uv`).
+
 - **Node.js**: `v18.0+` or `v20+` with `npm`.
-- **Frontend Compiler & Linter**: TypeScript `~6.0.2` (`tsc -b`), Vite `^8.2.2`, and `oxlint ^1.79.0`.
+- **Frontend Tooling**: TypeScript `~6.0.2` (`tsc -b`), Vite `^8.2.2`, and `oxlint ^1.79.0`.
 
-### 1.2 Environment Configuration (`.env`)
+### Environment Configuration
 
-Copy `.env.example` to `.env` in the repository root:
+Copy `.env.example` to `.env` at the repository root:
 
 ```bash
 cp .env.example .env
-
 ```
-
-Default contents:
 
 ```ini
 VITE_API_BASE=http://localhost:8000
-
 ```
 
-If `VITE_API_BASE` is omitted or the backend is stopped, the React application automatically falls back to bundled reference data (`src/lib/fallbacks.ts`) after an 8-second timeout (`src/lib/api.ts`) and displays an offline indicator in `ConnectionBadge`.
+When `VITE_API_BASE` is unset or the backend is stopped, the React dashboard falls back to deterministic local data (`src/lib/fallbacks.ts`) after an 8-second `AbortController` timeout and displays an offline indicator in `ConnectionBadge`.
 
-### 1.3 Setting Up the Python Backend (`backend/`)
+### Python Backend Setup
 
 ```bash
 cd backend
 python3.12 -m venv .venv
 
-# Activate virtual environment
-
-# Linux / macOS:
-
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# Linux / macOS:      source .venv/bin/activate
 source .venv/bin/activate
 
-# Windows PowerShell:
-
-.\.venv\Scripts\Activate.ps1
-
-# Install runtime + test dependencies (FastAPI, statsmodels, pandas, pytest, httpx)
-
 pip install -r requirements-dev.txt
-
 ```
 
-### 1.4 Setting Up the React Frontend
+### React Frontend Setup
 
 ```bash
 npm install
 npm run dev
-
 ```
 
----
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
-## 2. Database Schema, Snapshot Seeding & Offline Cache
+## Database Schema and Snapshot Seeding
 
-### 2.1 SQLite WAL Cache (`backend/data/cache.py`)
+### SQLite WAL Cache
 
-FreightIQ stores all time-series observations and adapter health telemetry in `backend/data/cache.db` using SQLite Write-Ahead Logging (`PRAGMA journal_mode=WAL`):
+`backend/data/cache.py` stores all market observations and adapter telemetry in `backend/data/cache.db` with Write-Ahead Logging (`PRAGMA journal_mode=WAL`). On connection initialization, `_migrate(conn)` inspects `PRAGMA table_info(source_status)` and idempotently adds `is_proxy`, `source_label`, and `notes`.
+
+<details>
+<summary><b>View SQLite Table Definitions (`observations` &amp; `source_status`)</b></summary>
 
 ```sql
 CREATE TABLE IF NOT EXISTS observations (
@@ -92,120 +100,58 @@ CREATE TABLE IF NOT EXISTS source_status (
     source_label TEXT,
     notes        TEXT
 );
-
 ```
 
-### 2.2 Automatic Schema Migration (`_migrate`)
+</details>
 
-On connection initialization (`cache.connect()`), `_migrate(conn)` inspects `PRAGMA table_info(source_status)` and idempotently applies `ALTER TABLE source_status ADD COLUMN` for late-added columns (`is_proxy`, `source_label`, `notes`).
+### Cold-Boot Seeding and Refresh Scripts
 
-### 2.3 Cold-Boot Snapshot Seeding & Refresh Scripts
-
-1. **Automatic Cold-Boot Seed (`ingest.bootstrap`)**:
-   When FastAPI starts, if `observations` in `cache.db` is empty, `ingest.bootstrap(conn)` loads `backend/data/snapshot.json` (`~200 KB` columnar JSON) into SQLite so every endpoint works immediately without network access.
-2. **Refreshing the Snapshot from Live Feeds (`backend/scripts/refresh_snapshot.py`)**:
-   ```bash
-   cd backend
-   python scripts/refresh_snapshot.py              # Pull all live adapters -> cache.db -> snapshot.json
-   python scripts/refresh_snapshot.py --days 730   # Export 2 years of history
-   python scripts/refresh_snapshot.py --skip-fetch # Export existing cache.db without network fetch
-   python scripts/refresh_snapshot.py --allow-stale# Allow export even if a source is rate-limited
-   ```
-
-3. **Generating a Calibrated Synthetic Baseline (`backend/scripts/generate_baseline_snapshot.py`)**:
-   If developing in an air-gapped environment with zero market access, regenerate `snapshot.json` using only the Python standard library:
-   ```bash
-   cd backend
-   python scripts/generate_baseline_snapshot.py --days 1095
-   ```
-   This stamps `provenance: "synthetic-calibrated"` so the UI explicitly labels the data as synthetic.
-
-### 2.4 Berth & Lighterage Reference Fixtures (`backend/data/ports/`)
-
-- `backend/data/ports/berths.csv`: Berth-by-berth maximum draft (`draft_max_m`), tidal draft (`draft_max_on_tide_m`), LOA (`loa_max_m`), beam (`beam_max_m`), handled commodities, discharge rate (`discharge_rate_tpd`), and `source_url` / `source_date`.
-- `backend/data/ports/lighterage_nodes.csv`: Anchorage lighterage parameters (Sandheads, Sagar) for deep-draft vessels calling at riverine ports like Haldia.
-
----
-
-## 3. Training the Forecasting Models (`backend/train.py`)
-
-Model estimation (`SARIMAX(1, 1, 1)` with exogenous regressors and 4-fold rolling-origin backtesting) is strictly separated from the HTTP request path:
+1. **Automatic Cold-Boot Seed (`ingest.bootstrap`)**: On FastAPI startup, if `observations` is empty, `backend/data/snapshot.json` (~200 KB columnar JSON) seeds `cache.db` offline.
+2. **Refresh Snapshot from Live Feeds (`backend/scripts/refresh_snapshot.py`)**:
 
 ```bash
 cd backend
-
-# Fit all 4 vessel classes (handysize, supramax, panamax, capesize) + run 4-fold backtest
-
-python train.py
-
-# Fit a single vessel class
-
-python train.py --classes capesize
-
-# Pull live market data before fitting
-
-python train.py --refresh
-
-# Skip rolling-origin backtest for fast iteration during development
-
-python train.py --no-backtest
-
+python scripts/refresh_snapshot.py              # Pull all live adapters -> cache.db -> snapshot.json
+python scripts/refresh_snapshot.py --days 730   # Export 2 years of history
+python scripts/refresh_snapshot.py --skip-fetch # Export existing cache.db without network fetch
+python scripts/refresh_snapshot.py --allow-stale # Allow export even if a source is rate-limited
 ```
 
-Outputs written by `train.py`:
-- `backend/models/sarimax_handysize.pkl`
-- `backend/models/sarimax_supramax.pkl`
-- `backend/models/sarimax_panamax.pkl`
-- `backend/models/sarimax_capesize.pkl`
-- `backend/models/metrics.json` (committed accuracy scores read by `/api/forecast`)
-
----
-
-## 4. Testing, Property Verification & Linting
-
-### 4.1 Backend Pytest Suite (`backend/tests/`)
-
-Tests berth resolution outcomes (`ACCEPT_ALL_TIDE`, `ACCEPT_HIGH_TIDE_ONLY`, `REJECT`), lighterage calculations, voyage economics, adapter fault isolation, and circularity invariants:
+3. **Generate Synthetic-Calibrated Baseline (`backend/scripts/generate_baseline_snapshot.py`)**:
 
 ```bash
 cd backend
-pytest tests -v
-
+python scripts/generate_baseline_snapshot.py --days 1095
 ```
 
-- `backend/tests/test_berths.py`: Verifies Vizag inner/outer basin separation, Haldia lighterage via Sandheads/Sagar, and binding constraint ordering (commodity -> LOA/beam -> draft).
-- `backend/tests/test_economics.py`: Verifies Spot vs. CVC vs. Period Time Charter (`ptc`) costing, break-even rate solver, and multi-port cargo splits.
-- `backend/tests/test_ingestion.py`: Verifies `SourceAdapter.safe_fetch()` fallback, SQLite WAL caching, and offline mode (`FREIGHTIQ_OFFLINE=1`).
-- `backend/tests/test_invariants.py`: Verifies `OWN_DRIVER` and `CLASS_DRIVERS` consistency and monotonic economics invariants.
+This stdlib-only generator stamps `provenance: "synthetic-calibrated"` so the UI explicitly labels synthetic baselines.
 
-### 4.2 Root Quantitative & Property-Based Tests (`tests/`)
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
-Uses `pytest` and `hypothesis` (`@given`) to test mathematical invariants across the ML quantile pipeline (`p10 <= p50 <= p90`), break-even monotonicity, and CVC discount monotonicity:
+## Training Forecasting Models
+
+Model estimation (`SARIMAX(1, 1, 1)` on `log(rate)` with 4-fold rolling-origin backtesting) runs strictly offline via `backend/train.py` and never on the HTTP request path:
 
 ```bash
-pytest tests -v
-
+cd backend
+python train.py                    # Fit all 4 classes + run 4-fold rolling backtest
+python train.py --classes capesize # Fit a single vessel class
+python train.py --refresh          # Pull live market data before fitting
+python train.py --no-backtest      # Skip backtest scoring for faster iteration
 ```
 
-- `tests/test_breakeven_analyzer.py` & `tests/test_breakeven_invariant.py`
-- `tests/test_discount_monotonicity.py`
-- `tests/test_ml_pipeline.py` & `tests/test_ml_quantiles.py`
-- `tests/test_voyage_costs.py` & `tests/test_engine.py`
+`train.py` writes git-ignored pickles (`backend/models/sarimax_<class>.pkl`) and updates the committed `backend/models/metrics.json` read by `/api/forecast`.
 
-### 4.3 Frontend Type-Checking, Linting & Production Build
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
-```bash
+## Testing, Linting and Diagram Generation
 
-# Run Oxlint static analysis (configured in .oxlintrc.json)
+| Suite | Command | What It Verifies |
+| :--- | :--- | :--- |
+| **Backend Pytest** | `cd backend && pytest tests -v` | Berth resolution (`berths.csv`), costing, adapter fault tolerance, circularity invariants |
+| **Root Property Tests** | `pytest tests -v` | Hypothesis invariants (`p10 <= p50 <= p90`, break-even & discount monotonicity) |
+| **Frontend Lint & Build** | `npm run lint && npm run build` | `oxlint` rules (`.oxlintrc.json`), TypeScript 6 (`tsc -b`), and Vite 8 production bundle |
+| **Unified Orchestrator** | `./run.sh --test` | Runs backend `pytest`, root `pytest`, `npm run lint`, and `npm run build` together |
+| **SVG Diagram Render** | `npm run docs:diagrams` | Regenerates light and dark SVG architecture diagrams in `docs/diagrams/` |
 
-npm run lint
-
-# Run TypeScript 6.0 project references check and Vite 8 production build
-
-npm run build
-
-# Run both backend and frontend test/lint suites in one command
-
-./run.sh --test
-
-```
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
