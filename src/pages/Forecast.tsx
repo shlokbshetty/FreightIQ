@@ -1,30 +1,65 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  Area, CartesianGrid, ComposedChart, Line, ReferenceLine,
-  ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
+import { Download, Printer, SlidersHorizontal } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { useApiResource } from '../hooks/useApiResource';
 import { fallbackForecast } from '../lib/fallbacks';
-import type { ForecastResponse } from '../lib/apiTypes';
+import { exportForecastCsv, exportForecastJson, printDecisionBrief } from '../lib/exportReport';
+import type { AccuracyTrackingResponse, ForecastResponse } from '../lib/apiTypes';
 import DataOriginNotice from '../components/common/DataOriginNotice';
-import { VESSEL_SPECS, VESSEL_CLASSES, type VesselClass } from '../data/vessels';
+import StatePanel from '../components/common/StatePanel';
+import { VESSEL_CLASSES, VESSEL_SPECS, type VesselClass } from '../data/vessels';
 import './Forecast.css';
 
-// Horizons the backend accepts, in days.
 const HORIZONS = [30, 90, 180] as const;
 type Horizon = (typeof HORIZONS)[number];
 
 const HORIZON_LABEL: Record<Horizon, string> = { 30: '1 Month', 90: '3 Months', 180: '6 Months' };
 
-// Diverging pair for driver contributions: warm pushes the rate up, cool pulls
-// it down, and they must read as opposites.
 const UP_HUE = '#c87941';
 const DOWN_HUE = '#5a93e8';
+const SCENARIO_HUE = '#f59e0b';
 
 interface BdiPayload {
-  series: Record<string, { source: string; is_proxy: boolean; points: { date: string; value: number }[] }>;
+  series: Record<
+    string,
+    { source: string; is_proxy: boolean; points: { date: string; value: number }[] }
+  >;
 }
+
+interface ScenarioMeta {
+  key: 'bunker' | 'bdi' | 'coal' | 'iron_ore' | 'usdinr';
+  label: string;
+  unit: string;
+  minScale: number;
+  maxScale: number;
+  step: number;
+}
+
+const SCENARIO_FIELDS: ScenarioMeta[] = [
+  { key: 'bunker', label: 'VLSFO Bunker', unit: '$/T', minScale: 0.5, maxScale: 1.75, step: 5 },
+  { key: 'bdi', label: 'Baltic Dry Proxy', unit: 'pts', minScale: 0.5, maxScale: 1.75, step: 25 },
+  { key: 'coal', label: 'Thermal Coal', unit: '$/T', minScale: 0.5, maxScale: 1.75, step: 2 },
+  {
+    key: 'iron_ore',
+    label: 'Iron Ore 62% Fe',
+    unit: '$/T',
+    minScale: 0.5,
+    maxScale: 1.75,
+    step: 2,
+  },
+  { key: 'usdinr', label: 'USD / INR', unit: '₹', minScale: 0.85, maxScale: 1.2, step: 0.5 },
+];
 
 function ForecastTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null;
@@ -34,19 +69,37 @@ function ForecastTooltip({ active, payload, label }: any) {
     <div className="fc-tip">
       <p className="fc-tip__date">{label}</p>
       {d.historical !== undefined && d.historical !== null && (
-        <p className="fc-tip__row"><span>Observed</span><b>${d.historical.toFixed(2)}/T</b></p>
+        <p className="fc-tip__row">
+          <span>Observed</span>
+          <b>${d.historical.toFixed(2)}/T</b>
+        </p>
       )}
       {d.forecast !== undefined && d.forecast !== null && (
         <>
-          <p className="fc-tip__row"><span>Forecast</span><b>${d.forecast.toFixed(2)}/T</b></p>
+          <p className="fc-tip__row">
+            <span>Baseline Forecast</span>
+            <b>${d.forecast.toFixed(2)}/T</b>
+          </p>
+          {d.scenario !== undefined && d.scenario !== null && (
+            <p className="fc-tip__row">
+              <span>What-If Scenario</span>
+              <b>${d.scenario.toFixed(2)}/T</b>
+            </p>
+          )}
           {d.p80 && (
             <p className="fc-tip__row fc-tip__row--dim">
-              <span>80% band</span><b>${d.p80[0].toFixed(2)} – ${d.p80[1].toFixed(2)}</b>
+              <span>80% band</span>
+              <b>
+                ${d.p80[0].toFixed(2)} – ${d.p80[1].toFixed(2)}
+              </b>
             </p>
           )}
           {d.p95 && (
             <p className="fc-tip__row fc-tip__row--dim">
-              <span>95% band</span><b>${d.p95[0].toFixed(2)} – ${d.p95[1].toFixed(2)}</b>
+              <span>95% band</span>
+              <b>
+                ${d.p95[0].toFixed(2)} – ${d.p95[1].toFixed(2)}
+              </b>
             </p>
           )}
         </>
@@ -58,31 +111,42 @@ function ForecastTooltip({ active, payload, label }: any) {
 function buildHeadline(res: ForecastResponse, horizon: Horizon): string {
   const current = res.history.at(-1)?.value;
   const predicted = res.forecast.at(-1)?.value;
-  if (current === undefined || predicted === undefined) return 'No forecast available for this class.';
+  if (current === undefined || predicted === undefined)
+    return 'No forecast available for this class.';
 
   const pct = ((predicted - current) / current) * 100;
   const direction = pct > 0 ? 'rise' : 'fall';
-  const advice = pct > 4
-    ? 'locking a multi-voyage rate now looks cheap against the curve'
-    : pct < -4
-      ? 'spot is likely to be the cheaper way to buy this programme'
-      : 'the market is close to flat, so the lock is buying certainty rather than price';
+  const advice =
+    pct > 4
+      ? 'locking a multi-voyage rate now looks cheap against the curve'
+      : pct < -4
+        ? 'spot is likely to be the cheaper way to buy this programme'
+        : 'the market is close to flat, so the lock is buying certainty rather than price';
 
-  return `${res.vessel_class} freight forecast to ${direction} ${Math.abs(pct).toFixed(1)}% to `
-    + `$${predicted.toFixed(2)}/T over ${HORIZON_LABEL[horizon].toLowerCase()}. On that curve, ${advice}.`;
+  return (
+    `${res.vessel_class} freight forecast to ${direction} ${Math.abs(pct).toFixed(1)}% to ` +
+    `$${predicted.toFixed(2)}/T over ${HORIZON_LABEL[horizon].toLowerCase()}. On that curve, ${advice}.`
+  );
 }
 
 export default function Forecast() {
   const [vesselClass, setVesselClass] = useState<VesselClass>('Supramax');
   const [horizon, setHorizon] = useState<Horizon>(90);
+  const [scenarioOpen, setScenarioOpen] = useState(false);
+  const [overrides, setOverrides] = useState<Record<string, number>>({});
+  const [scenarioRes, setScenarioRes] = useState<ForecastResponse | null>(null);
+  const [scenarioLoading, setScenarioLoading] = useState(false);
+  const [scenarioError, setScenarioError] = useState<string | null>(null);
+
   const spec = VESSEL_SPECS[vesselClass];
 
   const forecast = useApiResource<ForecastResponse>(
-    () => apiPost<ForecastResponse>('/api/forecast', {
-      vessel_class: vesselClass,
-      horizon_days: horizon,
-      history_days: 180,
-    }),
+    () =>
+      apiPost<ForecastResponse>('/api/forecast', {
+        vessel_class: vesselClass,
+        horizon_days: horizon,
+        history_days: 180,
+      }),
     fallbackForecast(vesselClass, horizon),
     [vesselClass, horizon],
   );
@@ -93,44 +157,124 @@ export default function Forecast() {
     [],
   );
 
+  const accuracy = useApiResource<AccuracyTrackingResponse | null>(
+    () =>
+      apiGet<AccuracyTrackingResponse>(
+        `/api/forecast/accuracy?vessel_class=${encodeURIComponent(vesselClass)}&horizon_days=${horizon}`,
+      ),
+    null,
+    [vesselClass, horizon],
+  );
+
   const res = forecast.data;
+  const baselines = useMemo(() => res.driver_baselines ?? {}, [res.driver_baselines]);
+  const hasBaselines = forecast.origin === 'live' && Object.keys(baselines).length > 0;
+
+  const activeScenario = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const [key, val] of Object.entries(overrides)) {
+      const baseVal = baselines[key];
+      if (baseVal !== undefined && Math.abs(val - baseVal) > 1e-3) {
+        out[key] = val;
+      }
+    }
+    return out;
+  }, [overrides, baselines]);
+
+  const hasActiveScenario = Object.keys(activeScenario).length > 0;
+
+  useEffect(() => {
+    if (!hasActiveScenario || forecast.origin !== 'live') {
+      const timer = setTimeout(() => {
+        setScenarioRes(null);
+        setScenarioError(null);
+        setScenarioLoading(false);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setScenarioLoading(true);
+      apiPost<ForecastResponse>('/api/forecast', {
+        vessel_class: vesselClass,
+        horizon_days: horizon,
+        history_days: 180,
+        scenario: activeScenario,
+      })
+        .then((next) => {
+          if (cancelled) return;
+          setScenarioRes(next);
+          setScenarioError(null);
+        })
+        .catch((err: unknown) => {
+          if (cancelled) return;
+          setScenarioError(err instanceof Error ? err.message : String(err));
+        })
+        .finally(() => {
+          if (!cancelled) setScenarioLoading(false);
+        });
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [vesselClass, horizon, activeScenario, hasActiveScenario, forecast.origin]);
+
+  const displayed = scenarioRes ?? res;
 
   const chartData = useMemo(() => {
     const fmt = (iso: string) =>
       new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
 
-    const history = res.history.map(p => ({
-      date: fmt(p.date), historical: p.value, forecast: null as number | null,
+    const history = res.history.map((p) => ({
+      date: fmt(p.date),
+      historical: p.value,
+      forecast: null as number | null,
+      scenario: null as number | null,
     }));
 
-    const p80 = new Map(res.intervals.p80.map(p => [p.date, [p.lower, p.upper] as [number, number]]));
-    const p95 = new Map(res.intervals.p95.map(p => [p.date, [p.lower, p.upper] as [number, number]]));
+    const p80 = new Map(
+      res.intervals.p80.map((p) => [p.date, [p.lower, p.upper] as [number, number]]),
+    );
+    const p95 = new Map(
+      res.intervals.p95.map((p) => [p.date, [p.lower, p.upper] as [number, number]]),
+    );
+    const scenMap = new Map((scenarioRes?.forecast ?? []).map((p) => [p.date, p.value]));
 
-    const forward = res.forecast.map(p => ({
+    const forward = res.forecast.map((p) => ({
       date: fmt(p.date),
       historical: null as number | null,
       forecast: p.value,
+      scenario: scenMap.get(p.date) ?? null,
       p80: p80.get(p.date),
       p95: p95.get(p.date),
     }));
 
-    // Join the two limbs at today so the line is continuous.
     if (history.length && forward.length) {
+      const anchor = history[history.length - 1].historical;
       history[history.length - 1] = {
         ...history[history.length - 1],
-        forecast: history[history.length - 1].historical,
+        forecast: anchor,
+        scenario: scenarioRes ? anchor : null,
       };
     }
     return [...history, ...forward];
-  }, [res]);
+  }, [res, scenarioRes]);
 
   const todayLabel = chartData[res.history.length - 1]?.date;
-  const headline = useMemo(() => buildHeadline(res, horizon), [res, horizon]);
+  const headline = useMemo(() => buildHeadline(displayed, horizon), [displayed, horizon]);
 
   const current = res.history.at(-1)?.value ?? 0;
-  const forwardValues = res.forecast.map(p => p.value);
+  const forwardValues = displayed.forecast.map((p) => p.value);
   const peak = forwardValues.length ? Math.max(...forwardValues) : 0;
   const low = forwardValues.length ? Math.min(...forwardValues) : 0;
+
+  const baseEnd = res.forecast.at(-1)?.value ?? null;
+  const scenEnd = scenarioRes?.forecast.at(-1)?.value ?? null;
+  const scenDelta = baseEnd !== null && scenEnd !== null ? scenEnd - baseEnd : null;
+  const scenDeltaPct = scenDelta !== null && baseEnd ? (scenDelta / baseEnd) * 100 : null;
 
   const bdiSeries = bdi.data.series['baltic.bdi'];
   const bdiPoints = bdiSeries?.points ?? [];
@@ -138,25 +282,34 @@ export default function Forecast() {
   const bdiPrev = bdiPoints.at(-6)?.value ?? null;
   const bdiMove = bdiNow !== null && bdiPrev ? ((bdiNow - bdiPrev) / bdiPrev) * 100 : null;
 
-  const maxDriver = Math.max(1e-6, ...res.drivers.map(d => Math.abs(d.contribution)));
+  const maxDriver = Math.max(1e-6, ...displayed.drivers.map((d) => Math.abs(d.contribution)));
+  const accData = accuracy.data;
 
   return (
     <div className="forecast-page">
       {/* Controls */}
-      <div className="forecast-controls">
+      <div className="forecast-controls no-print">
         <div className="forecast-controls__left">
           <span className="map-controls__label">Vessel Class</span>
-          {VESSEL_CLASSES.map(cls => (
+          {VESSEL_CLASSES.map((cls) => (
             <button
               key={cls}
+              type="button"
               id={`forecast-vessel-${cls.toLowerCase()}`}
               className={`forecast-cls-btn ${vesselClass === cls ? 'forecast-cls-btn--active' : ''}`}
-              style={vesselClass === cls ? {
-                borderColor: VESSEL_SPECS[cls].color,
-                color: VESSEL_SPECS[cls].color,
-                background: `${VESSEL_SPECS[cls].color}18`,
-              } : {}}
-              onClick={() => setVesselClass(cls)}
+              style={
+                vesselClass === cls
+                  ? {
+                      borderColor: VESSEL_SPECS[cls].color,
+                      color: VESSEL_SPECS[cls].color,
+                      background: `${VESSEL_SPECS[cls].color}18`,
+                    }
+                  : {}
+              }
+              onClick={() => {
+                setVesselClass(cls);
+                setOverrides({});
+              }}
             >
               {cls}
             </button>
@@ -165,9 +318,10 @@ export default function Forecast() {
 
         <div className="forecast-controls__right">
           <span className="map-controls__label">Horizon</span>
-          {HORIZONS.map(h => (
+          {HORIZONS.map((h) => (
             <button
               key={h}
+              type="button"
               id={`horizon-btn-${h}`}
               className={`forecast-horizon-btn ${horizon === h ? 'forecast-horizon-btn--active' : ''}`}
               onClick={() => setHorizon(h)}
@@ -175,6 +329,37 @@ export default function Forecast() {
               {h}d
             </button>
           ))}
+
+          <button
+            type="button"
+            id="toggle-whatif-btn"
+            className={`btn ${scenarioOpen ? 'btn-active' : 'btn-ghost'}`}
+            onClick={() => setScenarioOpen((v) => !v)}
+          >
+            <SlidersHorizontal size={13} aria-hidden="true" />
+            <span>What-If</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => exportForecastCsv(res, scenarioRes)}
+          >
+            <Download size={13} aria-hidden="true" />
+            <span>CSV</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => exportForecastJson(res, scenarioRes)}
+          >
+            <Download size={13} aria-hidden="true" />
+            <span>JSON</span>
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={printDecisionBrief}>
+            <Printer size={13} aria-hidden="true" />
+            <span>Print</span>
+          </button>
         </div>
       </div>
 
@@ -183,33 +368,180 @@ export default function Forecast() {
           origin={forecast.origin}
           error={forecast.error}
           stale={res.sources_stale}
-          bundledLabel="Backend unreachable. Showing the bundled series: no fitted model, no backtest, no drivers."
+          bundledLabel="Backend unreachable. Showing bundled series: no fitted model, no scenarios, no accuracy tracking."
         />
         <span className={`fc-model fc-model--${res.model === 'sarimax' ? 'ok' : 'weak'}`}>
-          {res.model === 'sarimax' ? 'SARIMAX' : res.model === 'bundled' ? 'bundled series' : 'random-walk fallback'}
+          {res.model === 'sarimax'
+            ? 'SARIMAX'
+            : res.model === 'bundled'
+              ? 'bundled series'
+              : 'random-walk fallback'}
         </span>
       </div>
+
+      {/* What-If Scenario Panel */}
+      {scenarioOpen && (
+        <section className="fc-scenario-panel no-print" aria-label="What-if scenario controls">
+          <div className="fc-scenario-panel__head">
+            <div>
+              <h3>What-If Scenario Repricing</h3>
+              <p>
+                Override exogenous SARIMAX drivers in natural units to compare against baseline.
+              </p>
+            </div>
+            <div className="fc-scenario-presets">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!hasBaselines}
+                onClick={() => setOverrides({})}
+              >
+                Reset
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!hasBaselines || baselines.bunker === undefined}
+                onClick={() =>
+                  setOverrides((prev) => ({
+                    ...prev,
+                    bunker: Math.round((baselines.bunker ?? 620) * 1.25),
+                  }))
+                }
+              >
+                Bunker +25%
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!hasBaselines || baselines.coal === undefined}
+                onClick={() =>
+                  setOverrides((prev) => ({
+                    ...prev,
+                    coal: Math.round((baselines.coal ?? 110) * 1.2),
+                  }))
+                }
+              >
+                Coal +20%
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!hasBaselines}
+                onClick={() => setOverrides((prev) => ({ ...prev, monsoon: 1 }))}
+              >
+                Monsoon Active
+              </button>
+            </div>
+          </div>
+
+          {!hasBaselines ? (
+            <StatePanel
+              variant="empty"
+              title="Scenario baselines unavailable offline"
+              message="Connect to the live backend API to reprice forecasts against SARIMAX driver baselines."
+            />
+          ) : (
+            <div className="fc-scenario-grid">
+              {SCENARIO_FIELDS.map((field) => {
+                const baseVal = baselines[field.key];
+                if (baseVal === undefined) return null;
+                const val = overrides[field.key] ?? baseVal;
+                const minVal = Math.max(1, Number((baseVal * field.minScale).toFixed(1)));
+                const maxVal = Number((baseVal * field.maxScale).toFixed(1));
+                return (
+                  <label key={field.key} className="fc-scenario-field">
+                    <div className="fc-scenario-field__top">
+                      <span>{field.label}</span>
+                      <b className="mono">
+                        {val.toFixed(field.key === 'usdinr' ? 1 : 0)} {field.unit}
+                      </b>
+                    </div>
+                    <input
+                      type="range"
+                      min={minVal}
+                      max={maxVal}
+                      step={field.step}
+                      value={val}
+                      onChange={(e) => {
+                        const nextVal = Number(e.target.value);
+                        setOverrides((prev) => ({ ...prev, [field.key]: nextVal }));
+                      }}
+                    />
+                  </label>
+                );
+              })}
+
+              <div className="fc-scenario-field">
+                <div className="fc-scenario-field__top">
+                  <span>SW Monsoon Regime</span>
+                  <b className="mono">
+                    {(overrides.monsoon ?? baselines.monsoon ?? 0) >= 0.5
+                      ? 'Active (1)'
+                      : 'Off (0)'}
+                  </b>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    const curr = overrides.monsoon ?? baselines.monsoon ?? 0;
+                    setOverrides((prev) => ({ ...prev, monsoon: curr >= 0.5 ? 0 : 1 }));
+                  }}
+                >
+                  Toggle Monsoon
+                </button>
+              </div>
+            </div>
+          )}
+
+          {scenarioError && (
+            <StatePanel variant="error" title="Scenario repricing failed" message={scenarioError} />
+          )}
+
+          {hasActiveScenario && scenDelta !== null && scenDeltaPct !== null && (
+            <div className="fc-scenario-delta">
+              <span>
+                {horizon}d scenario impact:{' '}
+                <strong>
+                  {scenDelta >= 0 ? '+' : '−'}${Math.abs(scenDelta).toFixed(2)}/T
+                </strong>{' '}
+                ({scenDeltaPct >= 0 ? '+' : ''}
+                {scenDeltaPct.toFixed(1)}%)
+                {scenarioLoading ? ' · updating…' : ''}
+              </span>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Stats strip */}
       <div className="forecast-stats">
         <div className="forecast-stat">
           <span className="forecast-stat__label">Current Spot</span>
-          <span className="forecast-stat__val mono" style={{ color: spec.color }}>${current.toFixed(2)}/T</span>
+          <span className="forecast-stat__val mono" style={{ color: spec.color }}>
+            ${current.toFixed(2)}/T
+          </span>
         </div>
-        <div className="forecast-stat__div" />
         <div className="forecast-stat">
           <span className="forecast-stat__label">Peak ({HORIZON_LABEL[horizon]})</span>
           <span className="forecast-stat__val mono">${peak.toFixed(2)}/T</span>
         </div>
-        <div className="forecast-stat__div" />
         <div className="forecast-stat">
           <span className="forecast-stat__label">Low ({HORIZON_LABEL[horizon]})</span>
           <span className="forecast-stat__val mono">${low.toFixed(2)}/T</span>
         </div>
-        <div className="forecast-stat__div" />
         <div className="forecast-stat">
           <span className="forecast-stat__label">
-            Baltic Dry {bdiSeries?.is_proxy && <em className="fc-proxy" title="Contract-for-difference quote tracking the licensed index, not a Baltic assessment">proxy</em>}
+            Baltic Dry{' '}
+            {bdiSeries?.is_proxy && (
+              <em
+                className="fc-proxy"
+                title="Contract-for-difference quote tracking the licensed index, not a Baltic assessment"
+              >
+                proxy
+              </em>
+            )}
           </span>
           <span className="forecast-stat__val mono">
             {bdiNow === null ? '—' : bdiNow.toFixed(0)}
@@ -220,13 +552,14 @@ export default function Forecast() {
             )}
           </span>
         </div>
-        <div className="forecast-stat__div" />
         <div className="forecast-stat">
           <span className="forecast-stat__label">Backtest ({horizon}d)</span>
           <span className="forecast-stat__val mono">
-            {res.accuracy.mape === null
-              ? <span className="fc-muted">not trained</span>
-              : <>MAPE {res.accuracy.mape.toFixed(1)}%</>}
+            {res.accuracy.mape === null ? (
+              <span className="fc-muted">not trained</span>
+            ) : (
+              <>MAPE {res.accuracy.mape.toFixed(1)}%</>
+            )}
           </span>
         </div>
       </div>
@@ -252,35 +585,102 @@ export default function Forecast() {
                 domain={['auto', 'auto']}
                 width={50}
               />
-              <Tooltip content={<ForecastTooltip />} cursor={{ stroke: 'rgba(255,255,255,0.16)' }} />
+              <Tooltip
+                content={<ForecastTooltip />}
+                cursor={{ stroke: 'rgba(255,255,255,0.16)' }}
+              />
 
-              {/* Wider band behind the narrower one, so both read. */}
-              <Area dataKey="p95" stroke="none" fill={spec.color} fillOpacity={0.08} isAnimationActive={false} activeDot={false} />
-              <Area dataKey="p80" stroke="none" fill={spec.color} fillOpacity={0.16} isAnimationActive={false} activeDot={false} />
+              <Area
+                dataKey="p95"
+                stroke="none"
+                fill={spec.color}
+                fillOpacity={0.08}
+                isAnimationActive={false}
+                activeDot={false}
+              />
+              <Area
+                dataKey="p80"
+                stroke="none"
+                fill={spec.color}
+                fillOpacity={0.16}
+                isAnimationActive={false}
+                activeDot={false}
+              />
 
               {todayLabel && (
                 <ReferenceLine
                   x={todayLabel}
                   stroke="var(--chalk-faint)"
                   strokeWidth={1}
-                  label={{ value: 'today', position: 'top', fill: 'var(--chalk-dim)', fontSize: 10.5 }}
+                  label={{
+                    value: 'today',
+                    position: 'top',
+                    fill: 'var(--chalk-dim)',
+                    fontSize: 10.5,
+                  }}
                 />
               )}
 
-              <Line dataKey="historical" name="Observed" stroke={spec.color} strokeWidth={2}
-                dot={false} connectNulls isAnimationActive={false}
-                activeDot={{ r: 5, fill: spec.color, stroke: 'var(--hull)', strokeWidth: 2 }} />
-              <Line dataKey="forecast" name="Forecast" stroke={spec.color} strokeWidth={2}
-                strokeDasharray="5 4" dot={false} connectNulls opacity={0.8} isAnimationActive={false}
-                activeDot={{ r: 5, fill: spec.color, stroke: 'var(--hull)', strokeWidth: 2 }} />
+              <Line
+                dataKey="historical"
+                name="Observed"
+                stroke={spec.color}
+                strokeWidth={2}
+                dot={false}
+                connectNulls
+                isAnimationActive={false}
+                activeDot={{ r: 5, fill: spec.color, stroke: 'var(--hull)', strokeWidth: 2 }}
+              />
+              <Line
+                dataKey="forecast"
+                name="Forecast"
+                stroke={spec.color}
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                connectNulls
+                opacity={0.8}
+                isAnimationActive={false}
+                activeDot={{ r: 5, fill: spec.color, stroke: 'var(--hull)', strokeWidth: 2 }}
+              />
+              {scenarioRes && (
+                <Line
+                  dataKey="scenario"
+                  name="What-If Scenario"
+                  stroke={SCENARIO_HUE}
+                  strokeWidth={2}
+                  strokeDasharray="3 3"
+                  dot={false}
+                  connectNulls
+                  isAnimationActive={false}
+                />
+              )}
             </ComposedChart>
           </ResponsiveContainer>
         </div>
         <div className="fc-legend">
-          <span className="fc-legend__item"><i style={{ background: spec.color }} />Observed</span>
-          <span className="fc-legend__item"><i style={{ background: spec.color, opacity: 0.55 }} />Forecast</span>
-          <span className="fc-legend__item"><i style={{ background: spec.color, opacity: 0.16 }} />80% band</span>
-          <span className="fc-legend__item"><i style={{ background: spec.color, opacity: 0.08 }} />95% band</span>
+          <span className="fc-legend__item">
+            <i style={{ background: spec.color }} />
+            Observed
+          </span>
+          <span className="fc-legend__item">
+            <i style={{ background: spec.color, opacity: 0.55 }} />
+            Forecast
+          </span>
+          {scenarioRes && (
+            <span className="fc-legend__item">
+              <i style={{ background: SCENARIO_HUE }} />
+              What-If Scenario
+            </span>
+          )}
+          <span className="fc-legend__item">
+            <i style={{ background: spec.color, opacity: 0.16 }} />
+            80% band
+          </span>
+          <span className="fc-legend__item">
+            <i style={{ background: spec.color, opacity: 0.08 }} />
+            95% band
+          </span>
         </div>
       </div>
 
@@ -288,14 +688,14 @@ export default function Forecast() {
       <div className="fc-lower">
         <div className="card fc-drivers">
           <p className="card-title">What is moving the {horizon}-day number</p>
-          {res.drivers.length === 0 ? (
+          {displayed.drivers.length === 0 ? (
             <p className="fc-muted fc-drivers__empty">
-              Driver attribution comes from the fitted model. Run <code>train.py</code> on the backend
-              to populate it.
+              Driver attribution comes from the fitted model. Run <code>train.py</code> on the
+              backend to populate it.
             </p>
           ) : (
             <div className="fc-driver-list">
-              {res.drivers.map(d => {
+              {displayed.drivers.map((d) => {
                 const share = Math.abs(d.contribution) / maxDriver;
                 const up = d.contribution >= 0;
                 return (
@@ -304,7 +704,10 @@ export default function Forecast() {
                     <span className="fc-driver__track">
                       <span
                         className="fc-driver__bar"
-                        style={{ width: `${Math.max(2, share * 100)}%`, background: up ? UP_HUE : DOWN_HUE }}
+                        style={{
+                          width: `${Math.max(2, share * 100)}%`,
+                          background: up ? UP_HUE : DOWN_HUE,
+                        }}
                       />
                     </span>
                     <span className="fc-driver__val mono" style={{ color: up ? UP_HUE : DOWN_HUE }}>
@@ -317,7 +720,7 @@ export default function Forecast() {
           )}
           <p className="fc-drivers__note">
             Each figure is dollars per tonne of the forecast level attributable to that regressor
-            sitting where it does, relative to its training average.
+            relative to its training average.
           </p>
         </div>
 
@@ -325,8 +728,8 @@ export default function Forecast() {
           <p className="card-title">Out-of-sample accuracy</p>
           {res.accuracy.mape === null ? (
             <p className="fc-muted">
-              No backtest yet. The backend writes <code>models/metrics.json</code> when
-              <code> train.py</code> runs.
+              No backtest yet. The backend writes <code>models/metrics.json</code> when{' '}
+              <code>train.py</code> runs.
             </p>
           ) : (
             <div className="fc-acc-rows">
@@ -348,17 +751,106 @@ export default function Forecast() {
               </div>
             </div>
           )}
-          {res.notes.length > 0 && (
+          {displayed.notes.length > 0 && (
             <ul className="fc-notes">
-              {res.notes.map(n => <li key={n}>{n}</li>)}
+              {displayed.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
             </ul>
           )}
         </div>
       </div>
 
+      {/* Forecast vs Actual Tracking */}
+      <section className="fc-tracking" aria-label="Forecast versus actual tracking">
+        <div className="card">
+          <div className="fc-tracking__head">
+            <p className="card-title">Forecast vs Actual Tracking ({horizon}d Horizon)</p>
+            {accData && (
+              <span className="fc-muted mono">
+                {accData.metrics.sample_count} rolling checkpoints ·{' '}
+                {accData.tracked_snapshots_count} matured live snapshots
+              </span>
+            )}
+          </div>
+
+          {accuracy.origin === 'loading' ? (
+            <StatePanel variant="loading" title="Evaluating forecast vs actual checkpoints..." />
+          ) : accuracy.origin === 'bundled' || !accData ? (
+            <StatePanel
+              variant="empty"
+              title="Accuracy tracking requires backend connection"
+              message={
+                accuracy.error ??
+                'Start the FastAPI backend to evaluate rolling actual-vs-predicted accuracy.'
+              }
+              onRetry={accuracy.refresh}
+            />
+          ) : (
+            <>
+              <div className="fc-tracking-kpis">
+                <div className="fc-tracking-kpi">
+                  <span>MAE</span>
+                  <b className="mono">${accData.metrics.mae?.toFixed(2) ?? '—'}/T</b>
+                </div>
+                <div className="fc-tracking-kpi">
+                  <span>RMSE</span>
+                  <b className="mono">${accData.metrics.rmse?.toFixed(2) ?? '—'}/T</b>
+                </div>
+                <div className="fc-tracking-kpi">
+                  <span>Model MAPE</span>
+                  <b className="mono">{accData.metrics.mape?.toFixed(2) ?? '—'}%</b>
+                </div>
+                <div className="fc-tracking-kpi">
+                  <span>Baseline MAPE</span>
+                  <b className="mono">{accData.metrics.baseline_mape?.toFixed(2) ?? '—'}%</b>
+                </div>
+                <div className="fc-tracking-kpi">
+                  <span>80% PI Coverage</span>
+                  <b className="mono">{accData.metrics.coverage_80_pct?.toFixed(1) ?? '—'}%</b>
+                </div>
+              </div>
+
+              <div className="fc-tracking-table-wrap">
+                <table className="fc-tracking-table">
+                  <thead>
+                    <tr>
+                      <th>Origin</th>
+                      <th>Target</th>
+                      <th className="num">Actual</th>
+                      <th className="num">Predicted</th>
+                      <th className="num">Baseline</th>
+                      <th className="num">80% Band</th>
+                      <th className="num">Abs % Err</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {accData.points.map((pt) => (
+                      <tr key={`${pt.origin_date}-${pt.target_date}`}>
+                        <td className="mono">{pt.origin_date}</td>
+                        <td className="mono">{pt.target_date}</td>
+                        <td className="num mono">${pt.actual.toFixed(2)}</td>
+                        <td className="num mono">${pt.predicted.toFixed(2)}</td>
+                        <td className="num mono">${pt.baseline_predicted.toFixed(2)}</td>
+                        <td className="num mono">
+                          ${pt.p80_lower.toFixed(2)}–${pt.p80_upper.toFixed(2)}
+                        </td>
+                        <td className={`num mono ${pt.in_p80 ? 'fc-up' : 'fc-down'}`}>
+                          {pt.abs_pct_error.toFixed(1)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
       {/* Headline */}
       <div className="forecast-headline">
-        <span className="forecast-headline__dot" style={{ background: spec.color, boxShadow: `0 0 8px ${spec.color}` }} />
+        <span className="forecast-headline__dot" style={{ background: spec.color }} />
         <p className="forecast-headline__text">{headline}</p>
       </div>
     </div>
