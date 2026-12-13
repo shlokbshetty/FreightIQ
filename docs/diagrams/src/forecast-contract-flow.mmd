@@ -1,0 +1,28 @@
+%%{init: {'theme': 'base'}}%%
+flowchart LR
+    subgraph Ingestion["1. Background Ingestion (Async)"]
+        Adapters["Market & Weather Adapters<br/>(SourceAdapter.safe_fetch)"]
+        Cache[("SQLite WAL Cache<br/>(cache.db ← snapshot.json)")]
+    end
+
+    subgraph RequestPath["2. Request Path (Zero Network)"]
+        Endpoint["POST /api/contract<br/>(Route · Parcel · Voyages)"]
+        Sarimax["Log-SARIMAX Filter<br/>(apply refit=False)"]
+        RateCurve["Rate Curve Builder<br/>(Departure-Spaced Rates)"]
+        BerthCall["Berth & Tide Planner<br/>(Turnaround & Lighterage)"]
+    end
+
+    subgraph Evaluation["3. Programme Economics"]
+        Evaluator["costing.evaluate()<br/>(Spot · CVC · PTC Pricing)"]
+        Verdict["Charter Verdict Output<br/>(₹ Cr · Break-Even · P(Spot Wins))"]
+    end
+
+    Adapters -->|Periodic write| Cache
+    Cache -->|Historical & exog series| Sarimax
+    Endpoint -->|Class & horizon| Sarimax
+    Endpoint -->|Port, cargo, commodity| BerthCall
+    Sarimax -->|Mean & SD bands| RateCurve
+    BerthCall -->|Round-trip days| RateCurve
+    RateCurve -->|Per-voyage rates| Evaluator
+    BerthCall -->|Port & wait costs| Evaluator
+    Evaluator --> Verdict

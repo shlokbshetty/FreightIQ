@@ -1,0 +1,36 @@
+%%{init: {'theme': 'base'}}%%
+flowchart TD
+    subgraph ClientTier["Client Tier — React 19 + TypeScript 6 (:5173)"]
+        CommandDeck["Command Deck UI<br/>(10 Views · Leaflet · Recharts)"]
+        ApiClient["API Client<br/>(useApiResource · 8s Timeout)"]
+        OfflineFallback["Client Fallback<br/>(src/lib/fallbacks.ts)"]
+    end
+
+    subgraph ApiTier["API Gateway — FastAPI (:8000)"]
+        FastAPIRouters["7 Modular Routers<br/>(ports · match · forecast · contract · evaluate · series · status)"]
+        PydanticSchemas["Pydantic v2 Contracts<br/>(Strict Bounds & Validation)"]
+    end
+
+    subgraph EngineTier["Quantitative & Hydrographic Engines"]
+        SarimaxEngine["Log-SARIMAX Engine<br/>(apply refit=False · p80/p95)"]
+        BerthResolver["Berth Resolver<br/>(UKC · Tide · Lighterage)"]
+        CostingArbiter["Voyage Costing Arbiter<br/>(Spot · CVC · PTC · Multi-Port)"]
+    end
+
+    subgraph DataTier["Offline-First Data & Background Ingestion"]
+        SqliteCache[("SQLite WAL Cache<br/>(cache.db ← snapshot.json)")]
+        PortCsvs[("Port & Berth Specs<br/>(berths.csv · lighterage_nodes.csv)")]
+        Adapters["APScheduler Adapters<br/>(Yahoo · FRED · TE · Open-Meteo)"]
+    end
+
+    CommandDeck --> ApiClient
+    ApiClient -->|On timeout / offline| OfflineFallback
+    ApiClient -->|REST JSON| FastAPIRouters
+    FastAPIRouters --> PydanticSchemas
+    PydanticSchemas --> SarimaxEngine
+    PydanticSchemas --> BerthResolver
+    PydanticSchemas --> CostingArbiter
+    SarimaxEngine -->|Read cached series| SqliteCache
+    BerthResolver -->|Resolve berths| PortCsvs
+    CostingArbiter -->|Pricing & turnaround| BerthResolver
+    Adapters -->|60m refresh| SqliteCache

@@ -1,0 +1,23 @@
+%%{init: {'theme': 'base'}}%%
+flowchart TD
+    Input["Vessel & Cargo Parcel<br/>(Laden Draft + 0.4m UKC Margin)"]
+    Commodity{"Handles<br/>Commodity?"}
+    Geometry{"LOA & Beam<br/>Within Limits?"}
+    AllTide{"Draft + UKC ≤<br/>All-Tide Max?"}
+    HighTide{"Draft + UKC ≤<br/>High-Water Max?"}
+    AcceptAll["ACCEPT_ALL_TIDE<br/>(Berths on Arrival · 0d Wait)"]
+    AcceptTide["ACCEPT_HIGH_TIDE_ONLY<br/>(Tidal Window · +0.5d Wait)"]
+    Lighterage["Lighterage Planner<br/>(Sandheads / Sagar · TONNES_PER_CM)"]
+    Reject["REJECT<br/>(Binding Constraint + Alternatives)"]
+
+    Input --> Commodity
+    Commodity -->|No| Reject
+    Commodity -->|Yes| Geometry
+    Geometry -->|No| Reject
+    Geometry -->|Yes| AllTide
+    AllTide -->|Yes| AcceptAll
+    AllTide -->|No| HighTide
+    HighTide -->|Yes| AcceptTide
+    HighTide -->|No, anchorage exists| Lighterage
+    HighTide -->|No anchorage| Reject
+    Lighterage --> Reject
