@@ -19,9 +19,18 @@
 }
 
 /* Sizes */
-.btn-sm { padding: 0.3rem 0.65rem; font-size: 0.75rem; }
-.btn-md { padding: 0.45rem 0.9rem; font-size: 0.8rem; }
-.btn-lg { padding: 0.65rem 1.25rem; font-size: 0.9rem; }
+.btn-sm {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.75rem;
+}
+.btn-md {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.8rem;
+}
+.btn-lg {
+  padding: 0.65rem 1.25rem;
+  font-size: 0.9rem;
+}
 
 /* Variants */
 .btn-primary {
@@ -93,9 +102,14 @@
 }
 
 @keyframes btn-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn { transition: none; transform: none !important; }
+  .btn {
+    transition: none;
+    transform: none !important;
+  }
 }

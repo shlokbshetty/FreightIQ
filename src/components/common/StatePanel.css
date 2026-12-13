@@ -1,0 +1,52 @@
+.state-panel {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  background: var(--hull);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.state-panel--error {
+  border-color: rgba(224, 92, 92, 0.35);
+  background: var(--sig-red-dim);
+}
+
+.state-panel__icon {
+  color: var(--chalk-dim);
+  flex-shrink: 0;
+}
+
+.state-panel--error .state-panel__icon {
+  color: var(--sig-red);
+}
+
+.state-panel__spin {
+  color: var(--copper);
+  flex-shrink: 0;
+  animation: state-spin 0.9s linear infinite;
+}
+
+@keyframes state-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.state-panel__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.state-panel__title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--chalk);
+}
+
+.state-panel__message {
+  font-size: 0.74rem;
+  color: var(--chalk-dim);
+  margin-top: 0.15rem;
+}

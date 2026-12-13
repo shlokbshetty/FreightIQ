@@ -3,7 +3,9 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   overflow: hidden;
-  transition: border-color var(--transition), transform var(--transition);
+  transition:
+    border-color var(--transition),
+    transform var(--transition);
 }
 
 .fi-card--raised {
@@ -46,5 +48,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fi-card { transition: none; transform: none !important; }
+  .fi-card {
+    transition: none;
+    transform: none !important;
+  }
 }
