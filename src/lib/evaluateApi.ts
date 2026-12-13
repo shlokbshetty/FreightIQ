@@ -108,8 +108,8 @@ export async function fetchPorts(): Promise<PortResponse[]> {
 
 export async function evaluate(request: EvaluationRequest): Promise<EvaluationResult> {
   const res = await fetch(`${API_BASE}/api/evaluate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
   });
 

@@ -109,14 +109,29 @@ export interface PortsResponse {
   };
   commodities: string[];
   discharge_ports: PortEntry[];
-  loading_ports: { id: string; name: string; country: string; lat: number; lng: number; commodities: string[] }[];
-  vessel_specs: Record<string, {
-    vessel_class: VesselClassName;
-    dwt_min: number; dwt_max: number;
-    loa_m: number; beam_m: number;
-    laden_draft_m: number; ballast_draft_m: number;
-    speed_kts: number; color: string; description: string;
-  }>;
+  loading_ports: {
+    id: string;
+    name: string;
+    country: string;
+    lat: number;
+    lng: number;
+    commodities: string[];
+  }[];
+  vessel_specs: Record<
+    string,
+    {
+      vessel_class: VesselClassName;
+      dwt_min: number;
+      dwt_max: number;
+      loa_m: number;
+      beam_m: number;
+      laden_draft_m: number;
+      ballast_draft_m: number;
+      speed_kts: number;
+      color: string;
+      description: string;
+    }
+  >;
 }
 
 // ─── /api/match ───────────────────────────────────────────────────────────────
@@ -169,9 +184,21 @@ export interface MatchResponse {
 
 // ─── /api/forecast ────────────────────────────────────────────────────────────
 
-export interface SeriesPoint { date: string; value: number }
-export interface IntervalPoint { date: string; lower: number; upper: number }
-export interface Driver { feature: string; contribution: number; key?: string | null; coefficient?: number | null }
+export interface SeriesPoint {
+  date: string;
+  value: number;
+}
+export interface IntervalPoint {
+  date: string;
+  lower: number;
+  upper: number;
+}
+export interface Driver {
+  feature: string;
+  contribution: number;
+  key?: string | null;
+  coefficient?: number | null;
+}
 
 export interface ForecastResponse {
   vessel_class: VesselClassName;
@@ -192,11 +219,98 @@ export interface ForecastResponse {
   /** "sarimax" when the fitted model answered, "naive-fallback" otherwise. */
   model: string;
   notes: string[];
+  driver_baselines?: Record<string, number>;
+}
+
+export interface ForecastVsActualPoint {
+  origin_date: string;
+  target_date: string;
+  actual: number;
+  predicted: number;
+  p80_lower: number;
+  p80_upper: number;
+  baseline_predicted: number;
+  error: number;
+  abs_pct_error: number;
+  in_p80: boolean;
+}
+
+export interface AccuracyTrackingResponse {
+  vessel_class: VesselClassName;
+  horizon_days: number;
+  model: string;
+  points: ForecastVsActualPoint[];
+  metrics: {
+    mae: number | null;
+    rmse: number | null;
+    mape: number | null;
+    coverage_80_pct: number | null;
+    baseline_mape: number | null;
+    beats_baseline: boolean | null;
+    sample_count: number;
+  };
+  tracked_snapshots_count: number;
+  tracked_snapshots: Record<string, unknown>[];
+  as_of: string;
+}
+
+export interface CsvUploadRequest {
+  filename: string;
+  csv_text: string;
+  dry_run?: boolean;
+}
+
+export interface CsvRowError {
+  row: number;
+  message: string;
+}
+
+export interface CsvUploadResponse {
+  filename: string;
+  schema_detected: 'metric_series' | 'bunker_vlsfo' | 'unknown';
+  dry_run: boolean;
+  valid_rows: number;
+  invalid_rows: number;
+  written: number;
+  metrics_affected: string[];
+  derived_rates_updated: number;
+  errors: CsvRowError[];
+  as_of: string;
+}
+
+export interface AlertItem {
+  id: string;
+  category: 'market' | 'cost' | 'congestion' | 'weather';
+  severity: 'high' | 'medium' | 'low';
+  title: string;
+  detail: string;
+  metric: string;
+  current_value: number;
+  z_score?: number | null;
+  pct_change_5d?: number | null;
+  observed_at?: string | null;
+  source: string;
+  is_proxy: boolean;
+}
+
+export interface AlertsResponse {
+  as_of: string;
+  z_threshold: number;
+  pct_threshold: number;
+  total: number;
+  high_count: number;
+  alerts: AlertItem[];
+  sources_stale: string[];
 }
 
 // ─── /api/contract ────────────────────────────────────────────────────────────
 
-export interface ContractLineItem { label: string; spot_cr: number; cvc_cr: number; note?: string | null }
+export interface ContractLineItem {
+  label: string;
+  spot_cr: number;
+  cvc_cr: number;
+  note?: string | null;
+}
 
 export interface PeriodTimeCharter {
   hire_usd_per_day: number;
@@ -254,7 +368,12 @@ export interface ContractResponse {
   ptc: PeriodTimeCharter | null;
   cheapest_structure: 'spot' | 'cvc' | 'ptc' | null;
   voyages: ContractVoyage[];
-  band: { low_avg_rate: number; high_avg_rate: number; low_delta_cr: number; high_delta_cr: number } | null;
+  band: {
+    low_avg_rate: number;
+    high_avg_rate: number;
+    low_delta_cr: number;
+    high_delta_cr: number;
+  } | null;
   rate_distribution: { mean: number; sd: number } | null;
   profile: VoyageProfile | null;
   headline: string;

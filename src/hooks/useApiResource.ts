@@ -14,9 +14,9 @@ export interface ApiResource<T> {
 /**
  * Fetch from the backend, fall back to bundled data.
  *
- * `fallback` is what the app shipped with. It is returned immediately, so a
- * screen paints before the network settles and keeps painting if the network
- * never does. `origin` tells the UI which of the two it is looking at.
+ * `fallback` is returned immediately so a screen paints before the network
+ * settles and keeps painting if the backend is unavailable. `origin` reports
+ * which of the two is currently displayed.
  */
 export function useApiResource<T>(
   fetcher: () => Promise<T>,
@@ -28,17 +28,21 @@ export function useApiResource<T>(
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
-  // Keep the newest fetcher without making it a dependency, so callers can pass
-  // an inline closure without re-running the effect on every render.
   const fetcherRef = useRef(fetcher);
-  fetcherRef.current = fetcher;
+  const fallbackRef = useRef(fallback);
+  useEffect(() => {
+    fetcherRef.current = fetcher;
+    fallbackRef.current = fallback;
+  });
 
   useEffect(() => {
     let cancelled = false;
-    setOrigin('loading');
-
-    fetcherRef.current()
-      .then(result => {
+    Promise.resolve()
+      .then(() => {
+        if (!cancelled) setOrigin('loading');
+        return fetcherRef.current();
+      })
+      .then((result) => {
         if (cancelled) return;
         setData(result);
         setOrigin('live');
@@ -46,15 +50,17 @@ export function useApiResource<T>(
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setData(fallback);
+        setData(fallbackRef.current);
         setOrigin('bundled');
         setError(err instanceof ApiError ? err.message : String(err));
       });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
 
-  const refresh = useCallback(() => setTick(t => t + 1), []);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
   return { data, origin, error, refresh };
 }

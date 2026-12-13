@@ -263,7 +263,7 @@ function buildProfile(
   lighterage: LighterageAssessment,
 ): VoyageProfile {
   const spec = VESSEL_SPECS[vesselClass];
-  const load = LOADING_PORTS.find(p => p.id === loadPortId);
+  const load = LOADING_PORTS.find((p) => p.id === loadPortId);
   const loadTerms = LOAD_PORT_TERMS[loadPortId] ?? DEFAULT_LOAD_TERMS;
 
   const directNm = load
@@ -306,8 +306,8 @@ export function evaluate(inputs: CvcInputs): CvcResult {
     cvcDiscountPct,
   } = inputs;
 
-  const dischargePort = DISCHARGE_PORTS.find(p => p.id === dischargePortId) ?? DISCHARGE_PORTS[0];
-  const loadPort = LOADING_PORTS.find(p => p.id === loadPortId) ?? LOADING_PORTS[0];
+  const dischargePort = DISCHARGE_PORTS.find((p) => p.id === dischargePortId) ?? DISCHARGE_PORTS[0];
+  const loadPort = LOADING_PORTS.find((p) => p.id === loadPortId) ?? LOADING_PORTS[0];
 
   const lighterage = assessLighterage(dischargePort, vesselClass, cargoTonnes);
   const feasibility = assessFeasibility(dischargePort, vesselClass);
@@ -380,11 +380,12 @@ export function evaluate(inputs: CvcInputs): CvcResult {
       nonFreightUsd,
       totalUsd,
       totalCr: usdToCrore(totalUsd),
-      avgRateUsdPerMt: voyages.reduce((s, v) => s + v.rateUsdPerMt, 0) / Math.max(1, voyages.length),
+      avgRateUsdPerMt:
+        voyages.reduce((s, v) => s + v.rateUsdPerMt, 0) / Math.max(1, voyages.length),
     };
   };
 
-  const spot = buildSide(i => outlooks[i].mean, bunkerSpotUsd, demurrageSpotUsd);
+  const spot = buildSide((i) => outlooks[i].mean, bunkerSpotUsd, demurrageSpotUsd);
   const cvc = buildSide(() => lockedRateUsdPerMt, bunkerCvcUsd, demurrageCvcUsd);
 
   const deltaCr = spot.totalCr - cvc.totalCr;
@@ -448,7 +449,9 @@ export function evaluate(inputs: CvcInputs): CvcResult {
       label: 'Lighterage',
       spotCr: usdToCrore(lighterageUsd * numVoyages),
       cvcCr: usdToCrore(lighterageUsd * numVoyages),
-      note: lighterage.required ? lighterage.reason : 'Not flagged — draft clears without transhipment',
+      note: lighterage.required
+        ? lighterage.reason
+        : 'Not flagged — draft clears without transhipment',
     },
   ];
 

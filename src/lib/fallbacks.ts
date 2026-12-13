@@ -14,8 +14,12 @@ import { VESSEL_CLASSES, VESSEL_SPECS, type VesselClass } from '../data/vessels'
 import { MOCK_FORECAST, type ForecastHorizon } from '../data/mockForecast';
 import { assessLighterage, evaluate, type CvcInputs } from './cvcEngine';
 import type {
-  BerthOutcome, ContractResponse, ForecastResponse, MatchResponse,
-  PortsResponse, VesselVerdict,
+  BerthOutcome,
+  ContractResponse,
+  ForecastResponse,
+  MatchResponse,
+  PortsResponse,
+  VesselVerdict,
 } from './apiTypes';
 
 const nowIso = () => new Date().toISOString();
@@ -36,8 +40,16 @@ export function fallbackPorts(): PortsResponse {
     as_of: nowIso(),
     sources_stale: [],
     provenance: EMPTY_PROVENANCE,
-    commodities: ['thermal_coal', 'coking_coal', 'iron_ore', 'bauxite', 'limestone', 'fertiliser', 'general'],
-    discharge_ports: DISCHARGE_PORTS.map(p => ({
+    commodities: [
+      'thermal_coal',
+      'coking_coal',
+      'iron_ore',
+      'bauxite',
+      'limestone',
+      'fertiliser',
+      'general',
+    ],
+    discharge_ports: DISCHARGE_PORTS.map((p) => ({
       id: p.id,
       name: p.name,
       lat: p.lat,
@@ -60,20 +72,32 @@ export function fallbackPorts(): PortsResponse {
       deepest_on_tide_m: p.maxDraftM,
       live: { wait_days: null, vessels_at_anchor: null, observed_at: null, source: null },
     })),
-    loading_ports: LOADING_PORTS.map(p => ({
-      id: p.id, name: p.name, country: p.country, lat: p.lat, lng: p.lng,
+    loading_ports: LOADING_PORTS.map((p) => ({
+      id: p.id,
+      name: p.name,
+      country: p.country,
+      lat: p.lat,
+      lng: p.lng,
       commodities: [...p.commodities],
     })),
     vessel_specs: Object.fromEntries(
-      VESSEL_CLASSES.map(c => {
+      VESSEL_CLASSES.map((c) => {
         const s = VESSEL_SPECS[c];
-        return [c, {
-          vessel_class: c,
-          dwt_min: s.dwt.min, dwt_max: s.dwt.max,
-          loa_m: s.loaM, beam_m: s.beamM,
-          laden_draft_m: s.ladenDraftM, ballast_draft_m: s.ballastDraftM,
-          speed_kts: s.speedKts, color: s.color, description: s.description,
-        }];
+        return [
+          c,
+          {
+            vessel_class: c,
+            dwt_min: s.dwt.min,
+            dwt_max: s.dwt.max,
+            loa_m: s.loaM,
+            beam_m: s.beamM,
+            laden_draft_m: s.ladenDraftM,
+            ballast_draft_m: s.ballastDraftM,
+            speed_kts: s.speedKts,
+            color: s.color,
+            description: s.description,
+          },
+        ];
       }),
     ),
   };
@@ -87,9 +111,10 @@ function horizonFor(days: number): ForecastHorizon {
 
 export function fallbackForecast(vesselClass: VesselClass, horizonDays: number): ForecastResponse {
   const raw = MOCK_FORECAST[vesselClass][horizonFor(horizonDays)];
-  const history = raw.filter(d => d.historical !== undefined)
-    .map(d => ({ date: d.date, value: d.historical! }));
-  const forward = raw.filter(d => d.forecast !== undefined).slice(0, horizonDays);
+  const history = raw
+    .filter((d) => d.historical !== undefined)
+    .map((d) => ({ date: d.date, value: d.historical! }));
+  const forward = raw.filter((d) => d.forecast !== undefined).slice(0, horizonDays);
 
   // The bundled series publishes one band. Treat it as the 80% interval and
   // widen it by the normal-ratio for 95%, rather than claiming two measured ones.
@@ -99,10 +124,10 @@ export function fallbackForecast(vesselClass: VesselClass, horizonDays: number):
     vessel_class: vesselClass,
     unit: 'USD/tonne',
     history,
-    forecast: forward.map(d => ({ date: d.date, value: d.forecast! })),
+    forecast: forward.map((d) => ({ date: d.date, value: d.forecast! })),
     intervals: {
-      p80: forward.map(d => ({ date: d.date, lower: d.lower!, upper: d.upper! })),
-      p95: forward.map(d => {
+      p80: forward.map((d) => ({ date: d.date, lower: d.lower!, upper: d.upper! })),
+      p95: forward.map((d) => {
         const mid = d.forecast!;
         return {
           date: d.date,
@@ -116,7 +141,9 @@ export function fallbackForecast(vesselClass: VesselClass, horizonDays: number):
     as_of: nowIso(),
     sources_stale: [],
     model: 'bundled',
-    notes: ['Backend unreachable. Showing the series bundled with the app; no fitted model, no backtest.'],
+    notes: [
+      'Backend unreachable. Showing the series bundled with the app; no fitted model, no backtest.',
+    ],
   };
 }
 
@@ -124,12 +151,15 @@ export function fallbackForecast(vesselClass: VesselClass, horizonDays: number):
 
 export interface BundledSeries {
   as_of: string;
-  series: Record<string, {
-    adapter: string;
-    source: string;
-    is_proxy: boolean;
-    points: { date: string; value: number }[];
-  }>;
+  series: Record<
+    string,
+    {
+      adapter: string;
+      source: string;
+      is_proxy: boolean;
+      points: { date: string; value: number }[];
+    }
+  >;
 }
 
 /**
@@ -144,12 +174,15 @@ export function fallbackMarketSeries(): BundledSeries {
   const series: BundledSeries['series'] = {};
   for (const cls of VESSEL_CLASSES) {
     const points = MOCK_FORECAST[cls]['1M']
-      .filter(d => d.historical !== undefined)
+      .filter((d) => d.historical !== undefined)
       .slice(-30)
-      .map(d => ({ date: d.date, value: d.historical! }));
+      .map((d) => ({ date: d.date, value: d.historical! }));
     if (points.length) {
       series[`freight.rate.${cls.toLowerCase()}`] = {
-        adapter: 'freight', source: 'bundled', is_proxy: true, points,
+        adapter: 'freight',
+        source: 'bundled',
+        is_proxy: true,
+        points,
       };
     }
   }
@@ -161,10 +194,14 @@ export function fallbackMarketSeries(): BundledSeries {
 const OUTCOME_BY_MARGIN = (margin: number, blocked: boolean): BerthOutcome =>
   blocked ? 'REJECT' : margin >= 1.0 ? 'ACCEPT_ALL_TIDE' : 'ACCEPT_HIGH_TIDE_ONLY';
 
-export function fallbackMatch(portId: string, cargoTonnes: number, commodity: string): MatchResponse {
-  const port = DISCHARGE_PORTS.find(p => p.id === portId) ?? DISCHARGE_PORTS[0];
+export function fallbackMatch(
+  portId: string,
+  cargoTonnes: number,
+  commodity: string,
+): MatchResponse {
+  const port = DISCHARGE_PORTS.find((p) => p.id === portId) ?? DISCHARGE_PORTS[0];
 
-  const recommendations: VesselVerdict[] = VESSEL_CLASSES.map(cls => {
+  const recommendations: VesselVerdict[] = VESSEL_CLASSES.map((cls) => {
     const spec = VESSEL_SPECS[cls];
     const lighterage = assessLighterage(port, cls, cargoTonnes);
     const utilisation = Math.max(0, Math.min(1, cargoTonnes / spec.dwt.max));
@@ -186,13 +223,15 @@ export function fallbackMatch(portId: string, cargoTonnes: number, commodity: st
       estimated_rate_usd_per_t: null,
       lighterage: lighterage.required
         ? {
-            node_id: 'sagar-sandheads', node_name: 'Sagar / Sandheads',
+            node_id: 'sagar-sandheads',
+            node_name: 'Sagar / Sandheads',
             tonnes_to_lighten: +lighterage.tonnesToLighten.toFixed(1),
             barge_trips: Math.ceil(lighterage.tonnesToLighten / 8000),
             added_days: +lighterage.extraDays.toFixed(2),
             cost_usd: +lighterage.costPerVoyageUsd.toFixed(2),
             resulting_draft_m: +(port.currentDraftM - 0.4).toFixed(2),
-            onward_berth_id: null, onward_outcome: 'ACCEPT_ALL_TIDE',
+            onward_berth_id: null,
+            onward_outcome: 'ACCEPT_ALL_TIDE',
             narrative: lighterage.reason,
             provenance: {},
           }
@@ -202,7 +241,9 @@ export function fallbackMatch(portId: string, cargoTonnes: number, commodity: st
   });
 
   const rank: Record<BerthOutcome, number> = {
-    ACCEPT_ALL_TIDE: 0, ACCEPT_HIGH_TIDE_ONLY: 1, REJECT: 2,
+    ACCEPT_ALL_TIDE: 0,
+    ACCEPT_HIGH_TIDE_ONLY: 1,
+    REJECT: 2,
   };
   recommendations.sort((a, b) => rank[a.outcome] - rank[b.outcome]);
 
@@ -234,8 +275,11 @@ export function fallbackContract(inputs: CvcInputs): ContractResponse {
     locked_rate_usd_per_t: +r.lockedRateUsdPerMt.toFixed(3),
     market_rate_usd_per_t: +r.marketRateUsdPerMt.toFixed(3),
     forecast_avg_usd_per_t: +r.spot.avgRateUsdPerMt.toFixed(3),
-    line_items: r.lineItems.map(l => ({
-      label: l.label, spot_cr: +l.spotCr.toFixed(3), cvc_cr: +l.cvcCr.toFixed(3), note: l.note,
+    line_items: r.lineItems.map((l) => ({
+      label: l.label,
+      spot_cr: +l.spotCr.toFixed(3),
+      cvc_cr: +l.cvcCr.toFixed(3),
+      note: l.note,
     })),
     lighterage_tonnes: +r.lighterage.tonnesToLighten.toFixed(1),
     blocked_reason: r.feasibility.blocked ? r.feasibility.reason : null,

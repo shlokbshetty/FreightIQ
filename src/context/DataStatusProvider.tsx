@@ -18,14 +18,14 @@ export default function DataStatusProvider({ children }: { children: ReactNode }
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
-  const refresh = useCallback(() => setTick(t => t + 1), []);
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
     let cancelled = false;
 
     const poll = () => {
       apiGet<DataStatusResponse>('/api/data/status')
-        .then(res => {
+        .then((res) => {
           if (cancelled) return;
           setStatus(res);
           setError(null);
@@ -39,7 +39,10 @@ export default function DataStatusProvider({ children }: { children: ReactNode }
 
     poll();
     const timer = setInterval(poll, POLL_MS);
-    return () => { cancelled = true; clearInterval(timer); };
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [tick]);
 
   const value = useMemo<DataStatusValue>(() => {
@@ -48,8 +51,8 @@ export default function DataStatusProvider({ children }: { children: ReactNode }
       status,
       online: status !== null,
       sources,
-      staleSources: sources.filter(s => s.is_stale).map(s => s.source),
-      proxySources: sources.filter(s => s.is_proxy).map(s => s.source),
+      staleSources: sources.filter((s) => s.is_stale).map((s) => s.source),
+      proxySources: sources.filter((s) => s.is_proxy).map((s) => s.source),
       error,
       refresh,
     };

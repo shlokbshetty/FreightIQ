@@ -43,9 +43,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return (await res.json()) as T;
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    const reason = err instanceof Error && err.name === 'AbortError'
-      ? `timed out after ${TIMEOUT_MS / 1000}s`
-      : err instanceof Error ? err.message : 'unreachable';
+    const reason =
+      err instanceof Error && err.name === 'AbortError'
+        ? `timed out after ${TIMEOUT_MS / 1000}s`
+        : err instanceof Error
+          ? err.message
+          : 'unreachable';
     throw new ApiError(`${path}: ${reason}`);
   } finally {
     clearTimeout(timer);
