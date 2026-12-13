@@ -14,12 +14,14 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from collections.abc import Sequence
 
 import pandas as pd
 
 from app import config
 from data import cache
 from data.adapters import FetchOutcome, SourceAdapter, adapter_metadata, build_adapters, validate_all
+from data.adapters.base import format_safe_error
 
 log = logging.getLogger(__name__)
 
@@ -88,7 +90,7 @@ def derive_freight_rates(conn: sqlite3.Connection) -> int:
             conn,
             [
                 (f"freight.rate.{vessel_class}", ts.date().isoformat(), float(v), f"derived:{driver}")
-                for ts, v in rate.items()
+                for ts, v in zip(pd.DatetimeIndex(rate.index), rate.to_numpy(dtype=float), strict=True)
                 if pd.notna(v)
             ],
         )
@@ -96,8 +98,12 @@ def derive_freight_rates(conn: sqlite3.Connection) -> int:
 
     if written:
         cache.write_status(
-            conn, "freight",
-            is_stale=False, row_count=written, succeeded=True, is_proxy=True,
+            conn,
+            "freight",
+            is_stale=False,
+            row_count=written,
+            succeeded=True,
+            is_proxy=True,
             source_label="Route rates derived from the BDI and equity proxies",
             notes=used,
         )
@@ -106,14 +112,15 @@ def derive_freight_rates(conn: sqlite3.Connection) -> int:
 
 # ── Orchestration ─────────────────────────────────────────────────────────────
 
+
 def _to_observations(frame: pd.DataFrame) -> list[cache.Observation]:
     if frame.empty:
         return []
     stamps = pd.to_datetime(frame["timestamp"]).dt.strftime("%Y-%m-%d")
     return [
-        (str(metric), str(ts), float(value), str(source))
+        (str(metric), ts, float(value), str(source))
         for ts, metric, value, source in zip(
-            stamps, frame["metric"], frame["value"], frame["source"]
+            stamps, frame["metric"], frame["value"], frame["source"], strict=True
         )
         if pd.notna(value)
     ]
@@ -187,20 +194,21 @@ def _splice_backfill(conn: sqlite3.Connection, metric: str) -> float | None:
         log.warning(
             "%s: refusing to splice, the join implies a %.1fx step which is a "
             "different quantity rather than a rebase",
-            metric, ratio,
+            metric,
+            ratio,
         )
         return None
 
     cache.write_observations(
         conn,
-        [
-            (metric, r["timestamp"], float(r["value"]) * ratio, f"{r['source']}:spliced")
-            for r in seeded
-        ],
+        [(metric, r["timestamp"], float(r["value"]) * ratio, f"{r['source']}:spliced") for r in seeded],
     )
     log.info(
         "%s: rescaled %s backfill rows by %.3f to meet live data at %s",
-        metric, len(seeded), ratio, first_live["timestamp"],
+        metric,
+        len(seeded),
+        ratio,
+        first_live["timestamp"],
     )
     return ratio
 
@@ -231,7 +239,7 @@ def _supersede_seeded(conn: sqlite3.Connection, frame: pd.DataFrame) -> tuple[in
 
 def refresh_all(
     conn: sqlite3.Connection,
-    adapters: list[SourceAdapter] | None = None,
+    adapters: Sequence[SourceAdapter] | None = None,
 ) -> list[FetchOutcome]:
     """Run every adapter, persist, record status, then derive the rates.
 
@@ -265,8 +273,11 @@ def refresh_all(
                     note += f", rescaled at the join for {len(spliced)} of them"
                 outcome.notes = (outcome.notes or []) + [note]
         except Exception as exc:  # noqa: BLE001 - a write failure is not fatal either
-            log.warning("could not persist rows for %r: %s", adapter.name, exc)
-            outcome = FetchOutcome(adapter.name, outcome.frame, True, f"write failed: {exc}", outcome.notes)
+            safe_err = format_safe_error(exc)
+            log.warning("could not persist rows for %r: %s", adapter.name, safe_err)
+            outcome = FetchOutcome(
+                adapter.name, outcome.frame, True, f"write failed: {safe_err}", outcome.notes
+            )
 
         info = meta.get(adapter.name, {})
         cache.write_status(
@@ -282,7 +293,9 @@ def refresh_all(
         )
         log.info(
             "refreshed %-11s rows=%-6s stale=%s%s",
-            adapter.name, written, outcome.is_stale,
+            adapter.name,
+            written,
+            outcome.is_stale,
             f" error={outcome.error}" if outcome.error else "",
         )
         outcomes.append(outcome)
@@ -292,7 +305,7 @@ def refresh_all(
         if derived:
             log.info("derived %s freight rate observations", derived)
     except Exception as exc:  # noqa: BLE001
-        log.warning("freight rate derivation failed: %s", exc)
+        log.warning("freight rate derivation failed: %s", format_safe_error(exc))
 
     return outcomes
 
@@ -311,14 +324,19 @@ def bootstrap(conn: sqlite3.Connection) -> int:
         rows = cache.count_for_source(conn, f"{adapter_name}.")
         if rows:
             cache.write_status(
-                conn, adapter_name,
-                is_stale=True, error="seeded from snapshot", row_count=rows, succeeded=False,
-                is_proxy=bool(info["is_proxy"]), source_label=info["source_label"],
+                conn,
+                adapter_name,
+                is_stale=True,
+                error="seeded from snapshot",
+                row_count=rows,
+                succeeded=False,
+                is_proxy=bool(info["is_proxy"]),
+                source_label=info["source_label"],
                 notes=["values come from the committed snapshot, not a live fetch"],
             )
 
     try:
         derive_freight_rates(conn)
     except Exception as exc:  # noqa: BLE001
-        log.warning("could not derive rates from the snapshot: %s", exc)
+        log.warning("could not derive rates from the snapshot: %s", format_safe_error(exc))
     return seeded

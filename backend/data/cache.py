@@ -17,9 +17,10 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
-from datetime import datetime, timezone
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +50,23 @@ CREATE TABLE IF NOT EXISTS source_status (
     source_label TEXT,
     notes        TEXT
 );
+
+CREATE TABLE IF NOT EXISTS forecast_snapshots (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at    TEXT NOT NULL,
+    vessel_class  TEXT NOT NULL,
+    origin_date   TEXT NOT NULL,
+    target_date   TEXT NOT NULL,
+    horizon_days  INTEGER NOT NULL,
+    predicted     REAL NOT NULL,
+    p80_lower     REAL NOT NULL,
+    p80_upper     REAL NOT NULL,
+    model         TEXT NOT NULL,
+    UNIQUE(vessel_class, origin_date, target_date, model)
+);
+
+CREATE INDEX IF NOT EXISTS idx_forecast_snapshots_lookup
+    ON forecast_snapshots (vessel_class, target_date);
 """
 
 #: Columns added after the first release. SQLite has no IF NOT EXISTS for
@@ -69,7 +87,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
 
 
 def utcnow() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def parse_ts(value: str | None) -> datetime | None:
@@ -79,7 +97,7 @@ def parse_ts(value: str | None) -> datetime | None:
         dt = datetime.fromisoformat(value)
     except ValueError:
         return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
@@ -95,6 +113,7 @@ def connect(db_path: Path) -> sqlite3.Connection:
 
 # ── Writes ────────────────────────────────────────────────────────────────────
 
+
 def write_observations(
     conn: sqlite3.Connection,
     rows: Iterable[Observation],
@@ -103,7 +122,7 @@ def write_observations(
     """Upsert observations. Returns the number of rows written."""
     stamp = fetched_at or utcnow()
     payload = [
-        (metric, str(timestamp), float(value), source, stamp)
+        (metric, timestamp, float(value), source, stamp)
         for metric, timestamp, value, source in rows
         if value is not None
     ]
@@ -147,12 +166,67 @@ def write_status(
             "last_fetched=excluded.last_fetched, last_success=excluded.last_success, "
             "is_stale=excluded.is_stale, error=excluded.error, row_count=excluded.row_count, "
             "is_proxy=excluded.is_proxy, source_label=excluded.source_label, notes=excluded.notes",
-            (source, now, last_success, 1 if is_stale else 0, error, row_count,
-             1 if is_proxy else 0, source_label, note_blob),
+            (
+                source,
+                now,
+                last_success,
+                1 if is_stale else 0,
+                error,
+                row_count,
+                1 if is_proxy else 0,
+                source_label,
+                note_blob,
+            ),
         )
 
 
+def write_forecast_snapshots(
+    conn: sqlite3.Connection,
+    rows: Iterable[tuple[str, str, str, int, float, float, float, str]],
+    created_at: str | None = None,
+) -> int:
+    """Persist forecast horizon points so future observations can score accuracy."""
+    stamp = created_at or utcnow()
+    payload = [
+        (stamp, vc.lower(), origin, target, horizon, float(pred), float(lo), float(hi), model)
+        for vc, origin, target, horizon, pred, lo, hi, model in rows
+    ]
+    if not payload:
+        return 0
+    with conn:
+        conn.executemany(
+            "INSERT INTO forecast_snapshots "
+            "(created_at, vessel_class, origin_date, target_date, horizon_days, predicted, p80_lower, p80_upper, model) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(vessel_class, origin_date, target_date, model) DO UPDATE SET "
+            "created_at=excluded.created_at, horizon_days=excluded.horizon_days, "
+            "predicted=excluded.predicted, p80_lower=excluded.p80_lower, p80_upper=excluded.p80_upper",
+            payload,
+        )
+    return len(payload)
+
+
+def read_forecast_vs_actual(
+    conn: sqlite3.Connection,
+    vessel_class: str,
+    limit: int = 180,
+) -> list[dict[str, Any]]:
+    """Join stored forecast snapshots against subsequent observed freight rates."""
+    metric = f"freight.rate.{vessel_class.lower()}"
+    rows = conn.execute(
+        "SELECT fs.origin_date, fs.target_date, fs.horizon_days, fs.predicted, "
+        "fs.p80_lower, fs.p80_upper, fs.model, o.value AS actual "
+        "FROM forecast_snapshots fs "
+        "INNER JOIN observations o ON o.metric = ? AND o.timestamp = fs.target_date "
+        "WHERE fs.vessel_class = ? "
+        "ORDER BY fs.target_date DESC LIMIT ?",
+        (metric, vessel_class.lower(), limit),
+    ).fetchall()
+    return [dict(r) for r in reversed(rows)]
+
+
 # ── Reads ─────────────────────────────────────────────────────────────────────
+
 
 def read_observations(
     conn: sqlite3.Connection,
@@ -227,7 +301,7 @@ def purge_seeded(
 
 def read_status(conn: sqlite3.Connection, stale_after_minutes: int) -> list[dict]:
     """Per-source freshness, as served by GET /api/data/status."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     out: list[dict] = []
     for row in conn.execute("SELECT * FROM source_status ORDER BY source"):
         last_fetched = parse_ts(row["last_fetched"])
@@ -279,6 +353,7 @@ def stale_sources(conn: sqlite3.Connection, stale_after_minutes: int) -> list[st
 #
 # A null in ``values`` means no observation for that day, which is normal for
 # any market series across weekends and holidays.
+
 
 def _expand_series(metric: str, spec: dict) -> list[Observation]:
     from datetime import date, timedelta
@@ -341,7 +416,10 @@ def seed_from_snapshot(conn: sqlite3.Connection, path: Path, force: bool = False
     # time, and the UI should say so rather than present it as live.
     for adapter in adapters:
         write_status(
-            conn, adapter, is_stale=True, error="seeded from snapshot",
+            conn,
+            adapter,
+            is_stale=True,
+            error="seeded from snapshot",
             row_count=sum(1 for r in rows if adapter_for_metric(r[0]) == adapter),
             succeeded=False,
         )
