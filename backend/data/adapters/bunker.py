@@ -37,12 +37,12 @@ class BunkerAdapter(SourceAdapter):
 
     def validate(self) -> list[str]:
         if not self.path.exists():
-            return [f"bunker reference file {self.path} is missing"]
+            return [f"bunker reference file {self.path.name} is missing"]
         return []
 
     def fetch(self) -> pd.DataFrame:
         if not self.path.exists():
-            raise FileNotFoundError(f"bunker reference file {self.path} not found")
+            raise FileNotFoundError(f"bunker reference file {self.path.name} not found")
 
         rows: list[dict] = []
         indicative = 0

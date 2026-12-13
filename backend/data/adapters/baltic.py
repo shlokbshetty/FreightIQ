@@ -29,6 +29,7 @@ import pandas as pd
 
 from data.adapters.base import (
     SourceAdapter,
+    format_safe_error,
     frame_from_series,
     http_get,
     probe_ticker,
@@ -90,7 +91,7 @@ class BalticAdapter(SourceAdapter):
                 {"c": key, "d1": start.isoformat(), "d2": end.isoformat(), "f": "json"},
             )
         except Exception as exc:  # noqa: BLE001 - fall through to the ETF
-            log.warning("TradingEconomics unavailable (%s); using the BDRY proxy", exc)
+            log.warning("TradingEconomics unavailable (%s); using the BDRY proxy", format_safe_error(exc))
             return None
 
         if not isinstance(payload, list) or not payload:

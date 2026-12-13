@@ -15,7 +15,7 @@ import logging
 import pandas as pd
 
 from data.adapters import fred
-from data.adapters.base import SourceAdapter, frame_from_series, probe_ticker, yahoo_close
+from data.adapters.base import SourceAdapter, format_safe_error, frame_from_series, probe_ticker, yahoo_close
 
 log = logging.getLogger(__name__)
 
@@ -27,8 +27,8 @@ log = logging.getLogger(__name__)
 #: runs. It stays listed so the probe reports on it rather than the symbol
 #: quietly disappearing from the codebase.
 FUTURES: dict[str, str] = {
-    "commodity.coal.api2": "MTF=F",       # Coal API2 CIF ARA, USD/tonne
-    "commodity.iron_ore.62fe": "TIO=F",   # Iron ore 62% Fe CFR China, USD/tonne
+    "commodity.coal.api2": "MTF=F",  # Coal API2 CIF ARA, USD/tonne
+    "commodity.iron_ore.62fe": "TIO=F",  # Iron ore 62% Fe CFR China, USD/tonne
 }
 
 #: Global price of coal, Australia. Monthly, USD/tonne. The fallback when the
@@ -75,7 +75,7 @@ class CommodityAdapter(SourceAdapter):
             try:
                 series = yahoo_close(ticker)
             except Exception as exc:  # noqa: BLE001 - isolate per ticker
-                log.warning("commodity %s (%s) unavailable: %s", metric, ticker, exc)
+                log.warning("commodity %s (%s) unavailable: %s", metric, ticker, format_safe_error(exc))
                 self.notes.append(f"{ticker} unavailable this run")
                 continue
             if metric == "commodity.coal.api2":
@@ -89,15 +89,14 @@ class CommodityAdapter(SourceAdapter):
                 monthly, label = fred.get_series(FRED_COAL_SERIES)
                 frames.append(frame_from_series(monthly, "commodity.coal.au_monthly", label))
                 daily, note = fred.to_daily(monthly, FRED_COAL_SERIES)
-                frames.append(
-                    frame_from_series(daily, "commodity.coal.au_daily", f"{label}:interpolated")
-                )
+                frames.append(frame_from_series(daily, "commodity.coal.au_daily", f"{label}:interpolated"))
                 self.notes.append(note)
                 self.notes.append("coal future unavailable; using FRED Australia coal instead")
                 api2 = daily
             except Exception as exc:  # noqa: BLE001
-                log.warning("FRED coal fallback failed: %s", exc)
-                self.notes.append(f"FRED coal fallback failed: {exc}")
+                safe_err = format_safe_error(exc)
+                log.warning("FRED coal fallback failed: %s", safe_err)
+                self.notes.append(f"FRED coal fallback failed: {safe_err}")
 
         if api2 is not None:
             frames.append(

@@ -55,7 +55,7 @@ class WeatherAdapter(SourceAdapter):
             raise ValueError(f"expected {len(self.ports)} locations, got {len(blocks)}")
 
         frames: list[pd.DataFrame] = []
-        for port, block in zip(self.ports, blocks):
+        for port, block in zip(self.ports, blocks, strict=True):
             daily = block.get("daily") or {}
             times = daily.get("time") or []
             if not times:

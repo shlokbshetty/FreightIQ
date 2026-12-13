@@ -26,7 +26,7 @@ import os
 
 import pandas as pd
 
-from data.adapters.base import SourceAdapter, frame_from_series, probe_ticker, yahoo_close
+from data.adapters.base import SourceAdapter, format_safe_error, frame_from_series, probe_ticker, yahoo_close
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +79,7 @@ class EquityProxyAdapter(SourceAdapter):
             try:
                 series = yahoo_close(ticker, self.period)
             except Exception as exc:  # noqa: BLE001 - isolate per ticker
-                log.warning("equity %s (%s) unavailable: %s", key, ticker, exc)
+                log.warning("equity %s (%s) unavailable: %s", key, ticker, format_safe_error(exc))
                 self.notes.append(f"{ticker} unavailable this run")
                 continue
             frames.append(frame_from_series(series, f"equity.{key}", f"yahoo:{ticker}"))

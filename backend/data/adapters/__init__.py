@@ -10,7 +10,7 @@ import logging
 
 from data.adapters.ais import AISAdapter
 from data.adapters.baltic import BalticAdapter
-from data.adapters.base import FetchOutcome, SourceAdapter
+from data.adapters.base import FetchOutcome, SourceAdapter, format_safe_error
 from data.adapters.bunker import BunkerAdapter
 from data.adapters.commodity import CommodityAdapter
 from data.adapters.congestion import CongestionAdapter
@@ -21,9 +21,19 @@ from data.adapters.weather import WeatherAdapter
 log = logging.getLogger(__name__)
 
 __all__ = [
-    "AISAdapter", "BalticAdapter", "BunkerAdapter", "CommodityAdapter",
-    "CongestionAdapter", "EquityProxyAdapter", "MacroAdapter", "WeatherAdapter",
-    "FetchOutcome", "SourceAdapter", "build_adapters", "validate_all", "adapter_metadata",
+    "AISAdapter",
+    "BalticAdapter",
+    "BunkerAdapter",
+    "CommodityAdapter",
+    "CongestionAdapter",
+    "EquityProxyAdapter",
+    "MacroAdapter",
+    "WeatherAdapter",
+    "FetchOutcome",
+    "SourceAdapter",
+    "build_adapters",
+    "validate_all",
+    "adapter_metadata",
 ]
 
 ADAPTER_CLASSES: list[type[SourceAdapter]] = [
@@ -44,7 +54,7 @@ def build_adapters() -> list[SourceAdapter]:
         try:
             adapters.append(cls())
         except Exception as exc:  # noqa: BLE001 - a broken constructor loses one source, not all
-            log.warning("could not construct %s: %s", cls.__name__, exc)
+            log.warning("could not construct %s: %s", cls.__name__, format_safe_error(exc))
     return adapters
 
 
@@ -60,7 +70,7 @@ def validate_all(adapters: list[SourceAdapter] | None = None) -> dict[str, list[
         try:
             problems = adapter.validate()
         except Exception as exc:  # noqa: BLE001
-            problems = [f"validation raised {type(exc).__name__}: {exc}"]
+            problems = [f"validation raised {format_safe_error(exc)}"]
         report[adapter.name] = problems
         for problem in problems:
             log.warning("source %r: %s", adapter.name, problem)
@@ -69,7 +79,4 @@ def validate_all(adapters: list[SourceAdapter] | None = None) -> dict[str, list[
 
 def adapter_metadata() -> dict[str, dict]:
     """name -> {source_label, is_proxy}, for /api/data/status."""
-    return {
-        cls.name: {"source_label": cls.source_label, "is_proxy": cls.is_proxy}
-        for cls in ADAPTER_CLASSES
-    }
+    return {cls.name: {"source_label": cls.source_label, "is_proxy": cls.is_proxy} for cls in ADAPTER_CLASSES}

@@ -24,7 +24,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import re
 import sqlite3
+import urllib.error
 import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
@@ -41,6 +44,140 @@ log = logging.getLogger(__name__)
 FRAME_COLUMNS = ["timestamp", "metric", "value", "source"]
 
 USER_AGENT = "FreightIQ/1.0 (SIH freight forecasting; contact: repo owner)"
+
+_SECRET_ENV_MARKERS = ("KEY", "SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL", "AUTH")
+_SENSITIVE_QUERY_RE = re.compile(
+    r"([?&](?:c|api_key|apikey|key|token|access_token|auth|secret|password|passwd|pwd|client_secret|signature|sig)=)([^&\s#\"']+)",
+    re.IGNORECASE,
+)
+_URL_USERINFO_RE = re.compile(r"(https?://)([^/\s@]+)@", re.IGNORECASE)
+_BEARER_BASIC_RE = re.compile(r"\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}", re.IGNORECASE)
+_AUTH_HEADER_RE = re.compile(
+    r"\b(Authorization|X-API-Key|Proxy-Authorization)\s*[:=]\s*(?:(?:Bearer|Basic)\s+)?[^\s,;\"']+",
+    re.IGNORECASE,
+)
+_KV_SECRET_RE = re.compile(
+    r"(?<![?&A-Za-z0-9_])([\"']?(?:api_key|apikey|secret|token|password|passwd|tradingeconomics_key|fred_api_key)[\"']?\s*[:=]\s*)([\"']?)([^\"'\s,;}\]]+)\2",
+    re.IGNORECASE,
+)
+_TRACEBACK_RE = re.compile(
+    r"Traceback \(most recent call last\):.*?(?=\n[A-Za-z_][A-Za-z0-9_.]*(?::|\n|$)|\Z)",
+    re.DOTALL,
+)
+_FILE_FRAME_RE = re.compile(r'File "[^"]+", line \d+(?:, in [^\r\n]+)?')
+_WIN_PATH_RE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:(?:\\|/)[^\s,;\"'<>|]+")
+_UNC_PATH_RE = re.compile(r"(?<![A-Za-z0-9])\\\\[^\s,;\"'<>|]+")
+_POSIX_PATH_RE = re.compile(
+    r"(?:(?<=^)|(?<=[\s\"'(\[=]))/(?:Users|home|var|etc|tmp|opt|root|srv|app|private)/[^\s,;\"'<>)\]]+"
+)
+
+
+def _env_secret_values() -> list[str]:
+    """Collect active secret values from os.environ for literal scrubbing."""
+    secrets: set[str] = set()
+    for name, raw in os.environ.items():
+        if not raw:
+            continue
+        upper = name.upper()
+        if any(marker in upper for marker in _SECRET_ENV_MARKERS):
+            val = raw.strip()
+            if len(val) >= 6:
+                secrets.add(val)
+                encoded = urllib.parse.quote(val, safe="")
+                if len(encoded) >= 6:
+                    secrets.add(encoded)
+    return sorted(secrets, key=len, reverse=True)
+
+
+def redact_error(value: str | BaseException, *, max_length: int = 300) -> str:
+    """Scrub secrets, credentials, internal paths, and tracebacks from error text."""
+    text = str(value)
+    if not text:
+        return ""
+
+    for secret in _env_secret_values():
+        text = text.replace(secret, "[REDACTED]")
+
+    text = _URL_USERINFO_RE.sub(r"\1[REDACTED]@", text)
+    text = _SENSITIVE_QUERY_RE.sub(r"\1[REDACTED]", text)
+    text = _AUTH_HEADER_RE.sub(r"\1: [REDACTED]", text)
+    text = _BEARER_BASIC_RE.sub(r"\1 [REDACTED]", text)
+    text = _KV_SECRET_RE.sub(
+        lambda m: m.group(0) if m.group(3).startswith("[REDACTED") else f"{m.group(1)}[REDACTED]",
+        text,
+    )
+
+    text = _TRACEBACK_RE.sub("", text)
+    text = _FILE_FRAME_RE.sub("", text)
+
+    backend_root = str(config.BACKEND_ROOT)
+    for root_variant in {backend_root, config.BACKEND_ROOT.as_posix()}:
+        if root_variant:
+            text = re.sub(re.escape(root_variant), "[PATH]", text, flags=re.IGNORECASE)
+
+    text = _WIN_PATH_RE.sub("[PATH]", text)
+    text = _UNC_PATH_RE.sub("[PATH]", text)
+    text = _POSIX_PATH_RE.sub("[PATH]", text)
+
+    collapsed = " ".join(text.split())
+    if max_length > 0 and len(collapsed) > max_length:
+        if max_length > 3:
+            return collapsed[: max_length - 3].rstrip() + "..."
+        return collapsed[:max_length]
+    return collapsed
+
+
+def format_safe_error(exc: BaseException, *, max_length: int = 300) -> str:
+    """Format an exception with its type name and redacted message."""
+    exc_type = type(exc).__name__
+    msg = redact_error(exc, max_length=max_length)
+    return f"{exc_type}: {msg}" if msg else exc_type
+
+
+class RedactingLogFilter(logging.Filter):
+    """Scrub secrets, internal paths, and raw tracebacks from log records."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:  # noqa: BLE001
+            message = f"{record.msg} {record.args}"
+        record.msg = redact_error(message, max_length=600)
+        record.args = ()
+        if record.exc_info:
+            record.exc_info = None
+            record.exc_text = None
+        return True
+
+
+def _install_logging_guard() -> None:
+    data_logger = logging.getLogger("data")
+    if not any(isinstance(flt, RedactingLogFilter) for flt in data_logger.filters):
+        data_logger.addFilter(RedactingLogFilter())
+
+    previous_factory = logging.getLogRecordFactory()
+    if getattr(previous_factory, "_freightiq_redacting", False):
+        return
+
+    guard_filter = RedactingLogFilter()
+
+    def redacting_record_factory(*args, **kwargs) -> logging.LogRecord:
+        record = previous_factory(*args, **kwargs)
+        if (
+            record.name == "data"
+            or record.name.startswith("data.")
+            or record.name == "app"
+            or record.name.startswith("app.")
+            or record.name.startswith("freightiq")
+        ):
+            guard_filter.filter(record)
+        return record
+
+    redacting_record_factory._freightiq_redacting = True  # type: ignore[attr-defined]
+    logging.setLogRecordFactory(redacting_record_factory)
+
+
+_install_logging_guard()
 
 #: A daily market series whose newest point is older than this is not current,
 #: whatever it says on the tin.
@@ -74,8 +211,13 @@ def http_get(url: str, params: dict | None = None, *, as_json: bool = True):
     if params:
         full = f"{url}?{urllib.parse.urlencode(params, doseq=True)}"
     req = urllib.request.Request(full, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=config.HTTP_TIMEOUT_SECONDS) as resp:
-        raw = resp.read().decode("utf-8")
+    try:
+        with urllib.request.urlopen(req, timeout=config.HTTP_TIMEOUT_SECONDS) as resp:
+            raw = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"HTTP {exc.code} from {redact_error(full)}") from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"network error for {redact_error(full)}: {redact_error(exc.reason)}") from None
     return json.loads(raw) if as_json else raw
 
 
@@ -117,7 +259,7 @@ def probe_ticker(ticker: str, period: str = "3y") -> tuple[bool, str]:
     try:
         series = yahoo_close(ticker, period=period)
     except Exception as exc:  # noqa: BLE001
-        return False, f"{type(exc).__name__}: {exc}"
+        return False, format_safe_error(exc)
     if len(series) < 20:
         return False, f"only {len(series)} observations over {period}"
 
@@ -149,7 +291,7 @@ class FetchOutcome:
 
     @property
     def rows(self) -> int:
-        return int(len(self.frame))
+        return len(self.frame)
 
 
 class SourceAdapter(ABC):
@@ -181,7 +323,8 @@ class SourceAdapter(ABC):
     def cached_frame(self, conn: sqlite3.Connection, lookback_days: int = 1_200) -> pd.DataFrame:
         since = (date.today() - timedelta(days=lookback_days)).isoformat()
         rows = [
-            r for r in cache.read_observations(conn, since=since)
+            r
+            for r in cache.read_observations(conn, since=since)
             if cache.adapter_for_metric(r["metric"]) == self.name
         ]
         if not rows:
@@ -206,11 +349,16 @@ class SourceAdapter(ABC):
                 raise ValueError(f"frame missing columns: {sorted(missing)}")
             return FetchOutcome(self.name, frame[FRAME_COLUMNS], False, None, list(self.notes))
         except Exception as exc:  # noqa: BLE001 - one dead source must not spread
+            safe_err = format_safe_error(exc)
             log.warning(
-                "source %r failed (%s: %s); falling back to cache",
-                self.name, type(exc).__name__, exc,
+                "source %r failed (%s); falling back to cache",
+                self.name,
+                safe_err,
             )
             return FetchOutcome(
-                self.name, self.cached_frame(conn), True,
-                f"{type(exc).__name__}: {exc}", list(self.notes),
+                self.name,
+                self.cached_frame(conn),
+                True,
+                safe_err,
+                list(self.notes),
             )

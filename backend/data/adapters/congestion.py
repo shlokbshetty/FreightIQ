@@ -37,12 +37,12 @@ class CongestionAdapter(SourceAdapter):
 
     def validate(self) -> list[str]:
         if not self.path.exists():
-            return [f"congestion file {self.path} is missing"]
+            return [f"congestion file {self.path.name} is missing"]
         return []
 
     def fetch(self) -> pd.DataFrame:
         if not self.path.exists():
-            raise FileNotFoundError(f"congestion file {self.path} not found")
+            raise FileNotFoundError(f"congestion file {self.path.name} not found")
 
         with self.path.open("r", encoding="utf-8") as fh:
             payload = json.load(fh)

@@ -83,11 +83,11 @@ class AISAdapter(SourceAdapter):
         problems: list[str] = []
         if not self.path.exists():
             problems.append(
-                f"AIS file {self.path} not present; corridor density and draft "
+                f"AIS file {self.path.name} not present; corridor density and draft "
                 "distributions will be unavailable. See backend/README.md for where to get it."
             )
         if not self.corridors_path.exists():
-            problems.append(f"corridor definitions {self.corridors_path} missing")
+            problems.append(f"corridor definitions {self.corridors_path.name} missing")
         return problems
 
     def _read(self) -> pd.DataFrame:
@@ -115,7 +115,7 @@ class AISAdapter(SourceAdapter):
 
     def fetch(self) -> pd.DataFrame:
         if not self.path.exists():
-            raise FileNotFoundError(f"AIS file {self.path} not found")
+            raise FileNotFoundError(f"AIS file {self.path.name} not found")
 
         raw = self._read()
         raw["BaseDateTime"] = pd.to_datetime(raw["BaseDateTime"], errors="coerce")
@@ -148,14 +148,26 @@ class AISAdapter(SourceAdapter):
                 continue
 
             cid = corridor.get("id", "unknown")
-            rows.append({"timestamp": stamp, "metric": f"ais.corridor.{cid}.vessel_count",
-                         "value": float(inside["MMSI"].nunique()), "source": "ais:static"})
+            rows.append(
+                {
+                    "timestamp": stamp,
+                    "metric": f"ais.corridor.{cid}.vessel_count",
+                    "value": float(inside["MMSI"].nunique()),
+                    "source": "ais:static",
+                }
+            )
             if "SOG" in inside.columns and not inside.empty:
                 sog = pd.to_numeric(inside["SOG"], errors="coerce")
                 sog = sog[sog.between(1, 25)]  # drop moored and bad fixes
                 if not sog.empty:
-                    rows.append({"timestamp": stamp, "metric": f"ais.corridor.{cid}.avg_sog_kts",
-                                 "value": float(sog.mean()), "source": "ais:static"})
+                    rows.append(
+                        {
+                            "timestamp": stamp,
+                            "metric": f"ais.corridor.{cid}.avg_sog_kts",
+                            "value": float(sog.mean()),
+                            "source": "ais:static",
+                        }
+                    )
 
         if corridors and all(r["value"] == 0 for r in rows if r["metric"].endswith("vessel_count")):
             self.notes.append(
@@ -184,12 +196,14 @@ class AISAdapter(SourceAdapter):
                     ("p50", float(np.percentile(drafts, 50))),
                     ("p90", float(np.percentile(drafts, 90))),
                 ):
-                    rows.append({
-                        "timestamp": stamp,
-                        "metric": f"ais.draft.{str(vessel_class).lower()}.{suffix}",
-                        "value": value,
-                        "source": "ais:static",
-                    })
+                    rows.append(
+                        {
+                            "timestamp": stamp,
+                            "metric": f"ais.draft.{str(vessel_class).lower()}.{suffix}",
+                            "value": value,
+                            "source": "ais:static",
+                        }
+                    )
         else:
             self.notes.append("AIS file has no Length or Draft column; draft distribution skipped")
 

@@ -15,7 +15,7 @@ import os
 
 import pandas as pd
 
-from data.adapters.base import http_get
+from data.adapters.base import format_safe_error, http_get
 
 log = logging.getLogger(__name__)
 
@@ -75,7 +75,9 @@ def get_series(series_id: str, lookback_days: int = DEFAULT_LOOKBACK_DAYS) -> tu
         try:
             series, label = _via_fredapi(series_id), f"fred:{series_id}:api"
         except Exception as exc:  # noqa: BLE001 - the public endpoint still works
-            log.warning("fredapi failed for %s (%s); trying the public CSV", series_id, exc)
+            log.warning(
+                "fredapi failed for %s (%s); trying the public CSV", series_id, format_safe_error(exc)
+            )
             series, label = _via_public_csv(series_id), f"fred:{series_id}:public"
     else:
         series, label = _via_public_csv(series_id), f"fred:{series_id}:public"

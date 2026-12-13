@@ -17,7 +17,7 @@ import logging
 import pandas as pd
 
 from data.adapters import fred
-from data.adapters.base import SourceAdapter, frame_from_series
+from data.adapters.base import SourceAdapter, format_safe_error, frame_from_series
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ class MacroAdapter(SourceAdapter):
             try:
                 series, label = fred.get_series(series_id)
             except Exception as exc:  # noqa: BLE001 - isolate per series
-                log.warning("macro %s (%s) unavailable: %s", metric, series_id, exc)
+                log.warning("macro %s (%s) unavailable: %s", metric, series_id, format_safe_error(exc))
                 self.notes.append(f"{series_id} unavailable this run")
                 continue
             frames.append(frame_from_series(series, metric, label))
