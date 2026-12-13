@@ -32,9 +32,8 @@ LOGS="$ROOT/.run-logs"
 API_PORT="${FREIGHTIQ_API_PORT:-8000}"
 WEB_PORT="${FREIGHTIQ_WEB_PORT:-5173}"
 
-# Python 3.14 has no statsmodels or pandas wheels yet and will try to build them
-# from source, which fails slowly and confusingly. Prefer a version that works.
-PREFERRED_PYTHONS=(python3.12 python3.11 python3.13)
+# Prefer modern CPython releases supported by statsmodels 0.15+.
+PREFERRED_PYTHONS=(python3.12 python3.13 python3.14 python3.11)
 
 RUN_BACKEND=1
 RUN_FRONTEND=1
@@ -134,7 +133,7 @@ find_python() {
   if command -v python3 >/dev/null 2>&1; then
     local v; v="$(python3 -c 'import sys;print(f"{sys.version_info[0]}.{sys.version_info[1]}")')"
     case "$v" in
-      3.10|3.11|3.12|3.13) echo python3; return ;;
+      3.11|3.12|3.13|3.14) echo python3; return ;;
     esac
   fi
   echo ""
@@ -149,19 +148,13 @@ setup_backend() {
       uv venv --python 3.12 "$VENV" >/dev/null
     else
       local base; base="$(find_python)"
-      [ -n "$base" ] || die "no usable Python found. Install 3.11 or 3.12, or install uv.
-    Python 3.14 is not usable here: statsmodels and pandas have no wheels for it
-    and will try to build from source."
+      [ -n "$base" ] || die "no usable Python found. Install 3.11-3.14, or install uv."
       info "creating .venv with $base"
       "$base" -m venv "$VENV"
     fi
   fi
 
   local version; version="$("$PY" --version 2>&1)"
-  case "$version" in
-    *3.14*|*3.15*) die "$VENV is on $version, which cannot install statsmodels.
-    Remove it and re-run: rm -rf backend/.venv && ./run.sh" ;;
-  esac
   ok "$version"
 
   if ! "$PY" -c "import fastapi, statsmodels" >/dev/null 2>&1; then
