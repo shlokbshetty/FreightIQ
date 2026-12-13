@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from fastapi import Request
 
 from app import config
+from app.repository import ObservationRepository
+from data.cache import utcnow
 
 log = logging.getLogger(__name__)
 
@@ -18,16 +21,25 @@ log = logging.getLogger(__name__)
 @dataclass
 class AppState:
     conn: sqlite3.Connection | None = None
+    repo: ObservationRepository | None = None
     #: vessel class (lowercase) -> models.project.ProjectionBundle
-    bundles: dict[str, object] = field(default_factory=dict)
-    metrics: dict = field(default_factory=dict)
+    bundles: dict[str, Any] = field(default_factory=dict)
+    metrics: dict[str, Any] = field(default_factory=dict)
     snapshot_provenance: str | None = None
-    scheduler: object | None = None
+    scheduler: Any | None = None
     #: adapter name -> problems found at startup, from data.adapters.validate_all
     source_report: dict[str, list[str]] = field(default_factory=dict)
 
-    def model_for(self, vessel_class: str):
+    def model_for(self, vessel_class: str) -> Any:
         return self.bundles.get(vessel_class.lower())
+
+    def repository(self) -> ObservationRepository:
+        if self.repo is not None:
+            return self.repo
+        if self.conn is None:
+            raise RuntimeError("Database connection not initialised")
+        self.repo = ObservationRepository(self.conn)
+        return self.repo
 
 
 def get_state(request: Request) -> AppState:
@@ -35,11 +47,14 @@ def get_state(request: Request) -> AppState:
 
 
 def get_conn(request: Request) -> sqlite3.Connection:
-    return get_state(request).conn
+    conn = get_state(request).conn
+    if conn is None:
+        raise RuntimeError("Database connection not initialised")
+    return conn
 
 
-def utcnow() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+def get_repo(request: Request) -> ObservationRepository:
+    return get_state(request).repository()
 
 
 def stale_sources(conn: sqlite3.Connection) -> list[str]:
@@ -53,10 +68,19 @@ def stale_sources(conn: sqlite3.Connection) -> list[str]:
 
 
 def snapshot_provenance(path: Path) -> str | None:
-    import json
-
     try:
         with path.open("r", encoding="utf-8") as fh:
             return json.load(fh).get("provenance")
     except (OSError, ValueError):
         return None
+
+
+__all__ = [
+    "AppState",
+    "get_conn",
+    "get_repo",
+    "get_state",
+    "snapshot_provenance",
+    "stale_sources",
+    "utcnow",
+]
