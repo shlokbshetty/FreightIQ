@@ -4,6 +4,15 @@ All notable changes to **FreightIQ** (`SIH_Freight-Forecasting`) are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Interactive What-If Scenarios & Live Accuracy Tracking**: Exposed SARIMAX `driver_baselines` on `POST /api/forecast`, added `forecast_snapshots` persistence in SQLite WAL cache, and implemented `GET /api/forecast/accuracy` with MAE, RMSE, MAPE, baseline MAPE, and 80% PI coverage metrics.
+- **Statistical Alerts & Validated CSV Upload**: Added `GET /api/alerts` (z-score/5-day percentage spike detection, congestion, and weather anomalies) and `POST /api/data/upload` (`metric_series` and `bunker_vlsfo` CSV validation with dry-run mode and traversal checks).
+- **Report Exports & UI Overhaul**: Added RFC 4180 CSV builders with spreadsheet formula neutralization, JSON downloaders, print briefs, accessible `StatePanel` loading/empty/error states, `Ctrl/Cmd+K` `QuickNavModal`, responsive `<768px` drawer navigation, and route-level code splitting.
+- **Security, Tooling, Testing & CI**: Added adapter/log secret redaction (`base.py` & `RedactingLogFilter`), uniform error envelopes (`X-Request-ID`), `backend/pyproject.toml` + `uv.lock`, Docker Compose stack, `scripts/dev.mjs`, `scripts/e2e-smoke.mjs`, `scripts/secret-scan.py`, Vitest frontend tests, SARIMAX model verification tests, and GitHub Actions workflows (`ci.yml`, `main-smoke.yml`).
+
 ## [v0.2.0] - 2026-10-28
 
 ### Added

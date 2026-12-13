@@ -2,10 +2,10 @@
 
 ## Supported Versions
 
-| Version | FastAPI Backend | React / TypeScript Client | Supported |
-| :--- | :--- | :--- | :--- |
-| `0.2.x` (`main`) | `0.2.0` (Python 3.11–3.13) | React `19.2.8` / TS `6.0.2` | ✅ Yes |
-| `< 0.2.0` | `0.1.x` | `< 19.2` | ❌ No |
+| Version          | FastAPI Backend            | React / TypeScript Client   | Supported |
+| :--------------- | :------------------------- | :-------------------------- | :-------- |
+| `0.2.x` (`main`) | `0.2.0` (Python 3.11–3.13) | React `19.2.8` / TS `6.0.2` | ✅ Yes    |
+| `< 0.2.0`        | `0.1.x`                    | `< 19.2`                    | ❌ No     |
 
 ## Security Architecture and Controls
 
@@ -27,9 +27,9 @@ If you discover a vulnerability in FreightIQ:
 
 ## Response Timeline
 
-| Milestone | Target SLA | Action |
-| :--- | :--- | :--- |
-| **Initial Acknowledgment** | Within 48 hours | Confirm receipt of the private report |
-| **Triage & Reproduction** | Within 5 business days | Validate severity, scope, and affected versions |
-| **Remediation & Patch** | Within 14 days | Develop, test, and merge a fix to `main` |
-| **Public Disclosure** | Post-release | Publish advisory and credit the reporter in [CHANGELOG.md](CHANGELOG.md) |
+| Milestone                  | Target SLA             | Action                                                                   |
+| :------------------------- | :--------------------- | :----------------------------------------------------------------------- |
+| **Initial Acknowledgment** | Within 48 hours        | Confirm receipt of the private report                                    |
+| **Triage & Reproduction**  | Within 5 business days | Validate severity, scope, and affected versions                          |
+| **Remediation & Patch**    | Within 14 days         | Develop, test, and merge a fix to `main`                                 |
+| **Public Disclosure**      | Post-release           | Publish advisory and credit the reporter in [CHANGELOG.md](CHANGELOG.md) |

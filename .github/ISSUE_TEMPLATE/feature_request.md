@@ -1,9 +1,9 @@
 ---
 name: Feature Request
 about: Propose a new econometric feature, port/berth coverage expansion, chartering structure, or UI enhancement
-title: "[FEAT] "
-labels: ["enhancement"]
-assignees: ""
+title: '[FEAT] '
+labels: ['enhancement']
+assignees: ''
 ---
 
 ## Problem Statement

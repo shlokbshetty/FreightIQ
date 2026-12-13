@@ -1,6 +1,7 @@
 ## Description
 
 Summarize the changes introduced in this Pull Request and specify the affected subsystem(s):
+
 - FastAPI Routers (`backend/app/routers/`)
 - SARIMAX Projection Engine (`backend/models/project.py`)
 - Berth & Lighterage Resolver (`backend/data/ports/resolver.py`)

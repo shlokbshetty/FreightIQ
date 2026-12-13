@@ -4,13 +4,13 @@ Need help setting up **FreightIQ**, training SARIMAX models, or diagnosing cache
 
 ## Support Channels
 
-| Channel | Best For | Reference |
-| :--- | :--- | :--- |
-| **Documentation Hub** | Guided index across architecture, API, and developer docs | [docs/README.md](docs/README.md) |
-| **GitHub Issues** | Reproducible bugs, berth updates, and feature requests | [Bug Report](.github/ISSUE_TEMPLATE/bug_report.md) · [Feature Request](.github/ISSUE_TEMPLATE/feature_request.md) |
-| **Architecture & API** | SARIMAX math, berth cascade, and REST contracts | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API.md](docs/API.md) |
-| **Port Provenance** | Verifying East Coast India port authority references | [backend/data/ports/PROVENANCE.md](backend/data/ports/PROVENANCE.md) |
-| **Developer Guide** | Local setup, snapshot scripts, and test commands | [DEVELOPMENT.md](DEVELOPMENT.md) |
+| Channel                | Best For                                                  | Reference                                                                                                         |
+| :--------------------- | :-------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------- |
+| **Documentation Hub**  | Guided index across architecture, API, and developer docs | [docs/README.md](docs/README.md)                                                                                  |
+| **GitHub Issues**      | Reproducible bugs, berth updates, and feature requests    | [Bug Report](.github/ISSUE_TEMPLATE/bug_report.md) · [Feature Request](.github/ISSUE_TEMPLATE/feature_request.md) |
+| **Architecture & API** | SARIMAX math, berth cascade, and REST contracts           | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API.md](docs/API.md)                                         |
+| **Port Provenance**    | Verifying East Coast India port authority references      | [backend/data/ports/PROVENANCE.md](backend/data/ports/PROVENANCE.md)                                              |
+| **Developer Guide**    | Local setup, snapshot scripts, and test commands          | [DEVELOPMENT.md](DEVELOPMENT.md)                                                                                  |
 
 ## Issue Tracker Labels
 

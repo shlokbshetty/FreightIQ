@@ -16,12 +16,14 @@ Complete reference for the **FreightIQ FastAPI Service** (`backend/app/main.py`,
 - [Decision and Forecasting Endpoints](#decision-and-forecasting-endpoints)
   - [POST /api/match](#post-apimatch)
   - [POST /api/forecast](#post-apiforecast)
+  - [GET /api/forecast/accuracy](#get-apiforecastaccuracy)
   - [POST /api/contract](#post-apicontract)
   - [POST /api/contract/multiport](#post-apicontractmultiport)
   - [GET /api/ports/catalog and POST /api/evaluate](#get-apiportscatalog-and-post-apievaluate)
-- [Time-Series and Data Health Endpoints](#time-series-and-data-health-endpoints)
+- [Alerts, Time-Series and Data Health Endpoints](#alerts-time-series-and-data-health-endpoints)
+  - [GET /api/alerts](#get-apialerts)
   - [GET /api/series and GET /api/series/metrics](#get-apiseries-and-get-apiseriesmetrics)
-  - [GET /api/data/status and POST /api/data/refresh](#get-apidatastatus-and-post-apidatarefresh)
+  - [GET /api/data/status, POST /api/data/refresh and POST /api/data/upload](#get-apidatastatus-post-apidatarefresh-and-post-apidataupload)
 
 </details>
 
@@ -31,7 +33,7 @@ Complete reference for the **FreightIQ FastAPI Service** (`backend/app/main.py`,
 
 - **Default Base URL**: `http://localhost:8000` (configured via `VITE_API_BASE` on the frontend and `FREIGHTIQ_API_PORT` in `./run.sh`).
 - **Interactive OpenAPI Docs**: Swagger UI at `/docs`, ReDoc at `/redoc`, and schema JSON at `/openapi.json`.
-- **Authentication**: None required. CORS is restricted by `FREIGHTIQ_CORS_ORIGINS` (defaults to `http://localhost:5173,http://localhost:5174` for `GET`, `POST`, and `OPTIONS`).
+- **Authentication & Tracing**: None required. Every HTTP response carries an `X-Request-ID` header, and error responses follow a uniform envelope (`detail` plus `error.{code,message,request_id}`) defined in `backend/app/errors.py`. CORS is restricted by `FREIGHTIQ_CORS_ORIGINS` (defaults to `http://localhost:5173,http://localhost:5174` for `GET`, `POST`, and `OPTIONS`).
 - **Client Timeout (`src/lib/api.ts`)**: Browser `fetch` calls enforce an `8000ms` `AbortController` timeout. On timeout or non-2xx responses, `useApiResource` switches to deterministic fallbacks (`src/lib/fallbacks.ts`).
 
 > [!NOTE]
@@ -48,14 +50,17 @@ Complete reference for the **FreightIQ FastAPI Service** (`backend/app/main.py`,
 | `GET /api/ports/{port_key}/berths` | `ports.py` | `reference` | Berth dimensions, drafts, commodities, and provenance for one port |
 | `GET /api/ports/catalog` | `evaluate.py` | `evaluate` | Flat port catalog in uppercase evaluator codes (`PPA`, `VIZAG`, etc.) |
 | `POST /api/match` | `match.py` | `match` | Evaluates all 4 vessel classes against berths and lighterage nodes |
-| `POST /api/forecast` | `forecast.py` | `forecast` | Log-SARIMAX rate projection (`30`/`90`/`180`d), `p80`/`p95` bands & drivers |
+| `POST /api/forecast` | `forecast.py` | `forecast` | Log-SARIMAX rate projection (`30`/`90`/`180`d), `p80`/`p95` bands, drivers & `driver_baselines` |
+| `GET /api/forecast/accuracy` | `forecast.py` | `forecast` | Rolling-origin vs. actual checkpoint metrics, baseline comparison & matured snapshots |
 | `POST /api/contract` | `contract.py` | `contract` | Multi-voyage Spot vs. CVC vs. Period Time Charter (`ptc`) comparison |
 | `POST /api/contract/multiport` | `contract.py` | `contract` | Optimizes splitting a single parcel across two discharge ports |
 | `POST /api/evaluate` | `evaluate.py` | `evaluate` | Compatibility Spot vs. CVC evaluator with `p10`/`p50`/`p90` voyage rates |
+| `GET /api/alerts` | `alerts.py` | `alerts` | Statistical z-score/5-day % market & bunker spikes, congestion, and weather alerts |
 | `GET /api/series` | `series.py` | `series` | Cached time-series observations by metric list or prefix |
 | `GET /api/series/metrics` | `series.py` | `series` | Available metric names grouped by adapter namespace |
 | `GET /api/data/status` | `status.py` | `data` | Per-adapter freshness, `is_stale`, `is_proxy`, and startup warnings |
 | `POST /api/data/refresh` | `status.py` | `data` | Triggers an immediate synchronous run of `ingest.refresh_all()` |
+| `POST /api/data/upload` | `status.py` | `data` | Validates (`dry_run`) and ingests CSV market series or bunker quote files |
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
@@ -68,7 +73,8 @@ Returns service liveness and whether `FREIGHTIQ_OFFLINE` is enabled.
 ```json
 {
   "status": "ok",
-  "offline_mode": false
+  "offline_mode": false,
+  "env": "development"
 }
 ```
 
@@ -342,7 +348,16 @@ Projects daily freight rates (`USD/tonne`) using the pre-trained log-SARIMAX bun
 </details>
 
 > [!TIP]
-> If a model pickle is missing for `vessel_class`, `/api/forecast` still returns `200 OK` with `"model": "naive-fallback"` (random-walk intervals widening with $\sqrt{t}$) and an explanatory note. Returns `503 Service Unavailable` only if `cache.db` has zero observations for the class.
+> If a model pickle is missing for `vessel_class`, `/api/forecast` still returns `200 OK` with `"model": "naive-fallback"` (random-walk intervals widening with $\sqrt{t}$) and an explanatory note. Returns `503 Service Unavailable` only if `cache.db` has zero observations for the class. Baseline requests also persist matured checkpoint rows in `forecast_snapshots` and return current exogenous driver levels in `driver_baselines`.
+
+### `GET /api/forecast/accuracy`
+
+Evaluates rolling-origin SARIMAX predictions against observed actuals and a persistence baseline at `horizon_days` (`30`, `90`, or `180`), joining any matured entries from `forecast_snapshots`.
+
+| Query Parameter | Type & Default | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `vessel_class` | `VesselClassName` (`"Supramax"`) | `"Handysize" \| "Supramax" \| "Panamax" \| "Capesize"` | Target dry-bulk vessel class |
+| `horizon_days` | `int` (`30`) | `30`, `90`, or `180` | Forecast evaluation horizon in days |
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
@@ -485,9 +500,20 @@ GET /api/series?metrics=baltic.bdi,macro.usdinr&days=30&latest_only=true
 
 </details>
 
-### `GET /api/data/status` and `POST /api/data/refresh`
+### `GET /api/alerts`
 
-Reports per-adapter freshness, `is_stale`, `is_proxy`, and startup validation warnings (`GET /api/data/status`), or runs an immediate synchronous `ingest.refresh_all()` across all adapters (`POST /api/data/refresh`).
+Detects statistical market and bunker spikes (`|z| >= z_threshold` or 5-day change exceeding `pct_threshold`), port anchorage congestion queues, and Bay of Bengal weather disruptions from `cache.db`.
+
+| Query Parameter | Type & Default | Constraints | Description |
+| :--- | :--- | :--- | :--- |
+| `z_threshold` | `float` (`2.0`) | `1.0 <= z_threshold <= 5.0` | Minimum absolute 60-day z-score to raise an alert |
+| `pct_threshold` | `float` (`8.0`) | `1.0 <= pct_threshold <= 50.0` | Minimum absolute 5-day percentage shift to raise an alert |
+
+### `GET /api/data/status`, `POST /api/data/refresh` and `POST /api/data/upload`
+
+- `GET /api/data/status`: Reports per-adapter freshness, `is_stale`, `is_proxy`, and startup validation warnings.
+- `POST /api/data/refresh`: Runs an immediate synchronous `ingest.refresh_all()` across all adapters.
+- `POST /api/data/upload`: Validates (and optionally ingests when `dry_run: false`) user-uploaded CSV data in `metric_series` (`date,metric,value`) or `bunker_vlsfo` (`date,port,grade,price_usd_per_t`) format, returning row-level validation errors (`errors`), `schema_detected`, and `derived_rates_updated`.
 
 <details>
 <summary><b>Sample 200 OK Response (`DataStatusResponse`)</b></summary>

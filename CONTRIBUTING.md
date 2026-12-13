@@ -21,13 +21,13 @@ Thank you for contributing to **FreightIQ** (`SIH_Freight-Forecasting`). Follow 
 
 Create branches off `main` using one of these prefixes:
 
-| Prefix | Purpose | Example |
-| :--- | :--- | :--- |
-| `feat/` | New forecasting features, endpoints, or UI screens | `feat/multiport-split-optimiser` |
-| `fix/` | Bug fixes in SARIMAX, berth physics, costing, or UI | `fix/haldia-lighterage-draft-margin` |
-| `chore/` | Dependency updates, snapshot refreshes, or docs | `chore/refresh-baseline-snapshot` |
-| `refactor/` | Internal restructuring with unchanged behavior | `refactor/consolidate-berth-resolver` |
-| `test/` | Additional `pytest` or Hypothesis property tests | `test/circularity-guard-invariant` |
+| Prefix      | Purpose                                             | Example                               |
+| :---------- | :-------------------------------------------------- | :------------------------------------ |
+| `feat/`     | New forecasting features, endpoints, or UI screens  | `feat/multiport-split-optimiser`      |
+| `fix/`      | Bug fixes in SARIMAX, berth physics, costing, or UI | `fix/haldia-lighterage-draft-margin`  |
+| `chore/`    | Dependency updates, snapshot refreshes, or docs     | `chore/refresh-baseline-snapshot`     |
+| `refactor/` | Internal restructuring with unchanged behavior      | `refactor/consolidate-berth-resolver` |
+| `test/`     | Additional `pytest` or Hypothesis property tests    | `test/circularity-guard-invariant`    |
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 

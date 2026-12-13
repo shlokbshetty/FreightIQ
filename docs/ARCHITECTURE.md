@@ -33,14 +33,15 @@
   </picture>
 </p>
 
-Requests flow from the React 19 Command Deck through 7 modular FastAPI routers to quantitative and hydrographic engines backed exclusively by local SQLite storage and pre-fitted pickles. When the backend is unavailable, `useApiResource` aborts after `8,000 ms` and switches to deterministic client-side fallbacks in `src/lib/fallbacks.ts`.
+Requests flow from the React 19 Command Deck through 8 modular FastAPI routers to quantitative and hydrographic engines backed exclusively by local SQLite storage and pre-fitted pickles. When the backend is unavailable, `useApiResource` aborts after `8,000 ms` and switches to deterministic client-side fallbacks in `src/lib/fallbacks.ts`.
 
 | Tier | Boundary | Key Modules |
 | :--- | :--- | :--- |
-| **Client (`src/`)** | React 19 SPA & 10 operational views | `App.tsx`, `useApiResource.ts`, `api.ts`, `fallbacks.ts`, `DataStatusProvider.tsx` |
-| **API (`backend/app/`)** | FastAPI gateway & Pydantic v2 contracts | `main.py`, `config.py`, `deps.py`, `schemas.py`, `routers/*.py` |
-| **Engines** | SARIMAX, berth physics & voyage costing | `backend/models/project.py`, `backend/data/ports/resolver.py`, `backend/app/costing.py`, `backend/app/rates.py`, `engine/` |
-| **Data & Ingestion** | Failure-isolated adapters & WAL cache | `backend/data/ingest.py`, `backend/data/cache.py`, `backend/data/adapters/`, `berths.csv` |
+| **Client (`src/`)** | React 19 SPA & 10 lazy-loaded views | `App.tsx`, `useApiResource.ts`, `api.ts`, `exportReport.ts`, `StatePanel.tsx`, `QuickNavModal.tsx` |
+| **API (`backend/app/routers/`)** | Thin FastAPI HTTP controllers, validation & middleware | `main.py`, `schemas.py`, `errors.py`, `logging_config.py`, `routers/*.py` (incl. `alerts.py`) |
+| **Services (`backend/app/services/`)** | Chartering, forecasting, alerts & market-data use cases | `forecasting.py`, `chartering.py`, `alerts.py`, `market_data.py`, `costing.py`, `rates.py` |
+| **Engines (`backend/models/`, `ports/`)** | Log-SARIMAX forecasting, rolling accuracy & berth resolution | `models/project.py`, `data/ports/resolver.py`, `data/ports/schema.py` |
+| **Data & Ingestion (`backend/data/`)** | Repository, WAL SQLite cache & failure-isolated adapters | `app/repository.py`, `data/cache.py`, `data/ingest.py`, `data/adapters/` |
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
@@ -173,12 +174,23 @@ where:
 
 | Layer | Technology | Role in FreightIQ |
 | :--- | :--- | :--- |
-| **Frontend UI** | React `19.2.8`, TypeScript `~6.0.2`, Vite `8.2.2`, React Router `7.18.3` | 10 analytical chartering screens with strict type safety and sub-second HMR |
-| **Geospatial & Charts** | React-Leaflet `5.0.0` (`Leaflet 1.9.4`), Recharts `3.10.1`, Framer Motion `13.2.0` | East Coast port/anchorage maps and `p80`/`p95` confidence-band charts |
-| **Backend API** | FastAPI `>=0.115`, Uvicorn `>=0.30`, Pydantic `>=2.7` | Async REST gateway with OpenAPI docs and strict boundary validation |
-| **Econometrics & ML** | `statsmodels >=0.14,<0.15`, `scikit-learn` (GBR Quantiles), `pandas >=2.2`, `numpy >=1.26` | State-space SARIMAX Kalman filtering plus route-level `.joblib` quantile models |
-| **Ingestion & Storage** | `APScheduler >=3.10`, `yfinance >=0.2.40`, `fredapi >=0.5.2`, `sqlite3` (WAL) | Failure-isolated market/weather feeds backed by SQLite WAL storage |
-| **Verification** | `pytest >=8.0`, `hypothesis`, `oxlint 1.79.0` | Property-based financial invariants, berth tests, and fast Rust linting |
+| **Frontend UI** | React `19.3`, TypeScript `7.0`, Vite `8.4`, React Router `7.18` | 10 analytical chartering screens with strict type safety and sub-second HMR |
+| **Geospatial & Charts** | React-Leaflet `5.0` (`Leaflet 1.9.4`), Recharts `3.11` | East Coast port/anchorage maps and `p80`/`p95` confidence-band charts |
+| **Backend API** | FastAPI `0.168`, Uvicorn `0.56`, Pydantic `2.14` | Async REST gateway with OpenAPI docs, `X-Request-ID` tracing, and uniform error envelopes |
+| **Econometrics** | `statsmodels 0.15`, `pandas 3.1`, `numpy 2.5` | State-space SARIMAX Kalman filtering with exogenous drivers and calendar harmonics |
+| **Ingestion & Storage** | `APScheduler 3.11`, `yfinance 1.8`, `fredapi 0.5`, `sqlite3` (WAL) | Failure-isolated market/weather feeds backed by SQLite WAL storage and `ObservationRepository` |
+| **Tooling & Verification** | `uv`, `ruff`, `pyrefly`, `oxlint`, `oxfmt`, `pytest`, `Vitest`, Docker Compose, GitHub Actions | Locked deps, linting/formatting/typechecking, unit/model/E2E tests, secret scanning, CI/CD & containers |
+
+<p align="right"><a href="#readme-top">↑ Back to top</a></p>
+
+## Design Decisions
+
+1. **Zero-Network Request Path**: All HTTP handlers read exclusively from SQLite (`cache.db`) via `ObservationRepository` and pre-trained `sarimax_<class>.pkl` bundles. Network feeds run only in `APScheduler` or explicit `POST /api/data/refresh`, and `snapshot.json` seeds cold boots so the service starts and serves all routes offline.
+2. **Four-Layer Backend Separation**: Routers (`app/routers/`) handle HTTP binding and response models only; business orchestration lives in `app/services/` (`forecasting.py`, `chartering.py`, `market_data.py`); data access is isolated behind `ObservationRepository` (`app/repository.py`); and econometric modelling lives in `models/project.py`.
+3. **Shared Chartering Pipeline**: `services/chartering.py` (`price_voyage_programme`) consolidates rate sampling, bunker lookup, berth resolution, and costing arithmetic used by both `/api/contract` and `/api/evaluate`, preventing divergence between endpoints.
+4. **Log-Space SARIMAX with Circularity Guard**: Estimating in log space guarantees strictly positive prediction intervals, while `OWN_DRIVER` drops each vessel class's generating proxy from its regressors so cross-market drivers carry real signal.
+5. **Uniform Error Envelope & Log Redaction**: `app/errors.py` returns consistent JSON (`detail` + `error.{code,message,request_id}`) across domain, HTTP, validation, and 500 errors, while `JsonFormatter` and `RedactingLogFilter` scrub credentials, query secrets, and internal filesystem paths from all logs and adapter errors.
+6. **Environment-Driven Configuration**: `app/config.py` validates tunable paths, timeouts, logging format/level, offline flags, CORS origins, and FX (`FREIGHTIQ_USD_INR`) via a frozen `Settings` dataclass.
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
@@ -199,16 +211,20 @@ where:
 SIH_Freight-Forecasting/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                       # FastAPI lifespan, bootstrap & router registration
-│   │   ├── config.py                     # Environment variables & path configuration
+│   │   ├── main.py                       # FastAPI lifespan, middleware, error handlers & routers
+│   │   ├── config.py                     # Validated environment Settings & path configuration
+│   │   ├── logging_config.py             # Structured JSON/text logging & request_id context
+│   │   ├── errors.py                     # Domain exceptions & uniform JSON error envelopes
+│   │   ├── repository.py                 # ObservationRepository wrapping SQLite WAL cache
 │   │   ├── costing.py                    # Spot vs CVC vs PTC costing & multi-port splits
 │   │   ├── deps.py                       # AppState dependency injection & staleness checks
 │   │   ├── rates.py                      # Departure-spaced RateCurve builder
 │   │   ├── reference.py                  # Port & vessel class physical specifications
-│   │   ├── schemas.py                    # Pydantic v2 request/response contracts
-│   │   └── routers/                      # ports, match, forecast, contract, evaluate, series, status
+│   │   ├── schemas.py                    # Strict Pydantic v2 request/response contracts
+│   │   ├── services/                     # alerts.py, chartering.py, forecasting.py, market_data.py
+│   │   └── routers/                      # Thin controllers: alerts, contract, evaluate, forecast, match, ports, series, status
 │   ├── data/
-│   │   ├── cache.py                      # SQLite WAL store (observations & source_status)
+│   │   ├── cache.py                      # SQLite WAL store (observations, source_status, forecast_snapshots)
 │   │   ├── ingest.py                     # Cold-boot bootstrap & adapter refresh orchestration
 │   │   ├── snapshot.json                 # Committed columnar baseline snapshot
 │   │   ├── adapters/                     # baltic, equity, commodity, macro, fred, bunker, congestion, weather, ais
@@ -218,21 +234,27 @@ SIH_Freight-Forecasting/
 │   │   ├── project.py                    # Log-SARIMAX fitting, Kalman filtering & backtests
 │   │   └── metrics.json                  # Committed rolling-origin backtest metrics
 │   ├── scripts/                          # refresh_snapshot.py & generate_baseline_snapshot.py
-│   ├── tests/                            # test_berths.py, test_economics.py, test_ingestion.py, test_invariants.py
+│   ├── tests/                            # API, redaction, backend design, Phase 4, model, berth, economics & ingestion tests
+│   ├── Dockerfile                        # Backend container image (uvicorn + uv lockfile)
 │   └── train.py                          # Offline SARIMAX trainer producing sarimax_<class>.pkl
 ├── src/
-│   ├── components/                       # Layout (Header, Sidebar, ConnectionBadge) & common UI
+│   ├── components/                       # Layout (Header, Sidebar, QuickNavModal, ConnectionBadge) & common (StatePanel, etc.)
 │   ├── context/                          # DataStatusProvider & live/stale/offline context
 │   ├── data/                             # Offline fallback port, vessel & mock datasets
 │   ├── hooks/                            # useApiResource hook with 8s timeout fallback
-│   ├── lib/                              # api.ts, apiTypes.ts, cvcEngine.ts, evaluateApi.ts, fallbacks.ts, geo.ts
-│   ├── pages/                            # 10 views (CommandCenter, Map, Forecast, Matcher, ContractComparison, etc.)
-│   └── store/                            # charterStore.tsx & themeStore.tsx
+│   ├── lib/                              # api.ts, apiTypes.ts, cvcEngine.ts, evaluateApi.ts, exportReport.ts, fallbacks.ts, geo.ts
+│   ├── pages/                            # 10 lazy-loaded views (CommandCenter, Map, Forecast, Matcher, ContractComparison, etc.)
+│   ├── store/                            # charterStore/Context & themeStore/Context
+│   └── test/                             # Vitest setup and test utilities
+├── .github/workflows/                    # ci.yml (PR checks), main-smoke.yml (push smoke), docs-check.yml
 ├── data/                                 # Historical BDI CSVs, WPI PDF/CSV & parquet/joblib models
+├── docker/                               # nginx.conf reverse proxy configuration
 ├── docs/                                 # Canonical documentation, SVG assets & diagrams
-├── scripts/                              # render_diagrams.py & render-diagrams.sh
-├── tests/                                # Root pytest & Hypothesis property tests
-└── run.sh                                # Unified setup, training, testing & launch script
+├── scripts/                              # dev.mjs, e2e-smoke.mjs, secret-scan.py, render_diagrams.py
+├── compose.yaml                          # Full-stack Docker Compose orchestration
+├── Dockerfile.frontend                   # Multi-stage Vite build + Nginx frontend image
+├── vitest.config.ts                      # Frontend Vitest configuration
+└── run.sh                                # Unified Unix setup, training, testing & launch script
 ```
 
 </details>

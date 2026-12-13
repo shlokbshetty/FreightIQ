@@ -27,10 +27,11 @@ Local engineering setup, SQLite WAL cache management, snapshot seeding, SARIMAX 
 ### Toolchain and Runtime Versions
 
 > [!IMPORTANT]
-> Use **CPython 3.11, 3.12, or 3.13** (3.12 recommended) for `backend/.venv`. On Python 3.14+, `statsmodels` and `pandas` binary wheels may not be available and `pip` will attempt a slow C/Fortran build from source. `./run.sh` automatically selects `python3.12` (or provisions it via `uv`).
+> Backend dependencies target **CPython >=3.11,<3.15** and are locked with `uv` (`backend/pyproject.toml` and `backend/uv.lock`).
 
-- **Node.js**: `v18.0+` or `v20+` with `npm`.
-- **Frontend Tooling**: TypeScript `~6.0.2` (`tsc -b`), Vite `^8.2.2`, and `oxlint ^1.79.0`.
+- **Node.js**: `v22+` with `npm`.
+- **Frontend Tooling**: TypeScript `7.0` (`tsc -b`), Vite `8.4`, `oxlint 1.97`, `oxfmt 0.82`, and Vitest `5.1`.
+- **Backend Tooling**: FastAPI `0.168`, Pydantic `2.14`, `ruff 0.17`, `pyrefly`, and `pytest 9.2`.
 
 ### Environment Configuration
 
@@ -50,20 +51,27 @@ When `VITE_API_BASE` is unset or the backend is stopped, the React dashboard fal
 
 ```bash
 cd backend
-python3.12 -m venv .venv
+uv sync --frozen --group dev
+```
 
+Or using `venv` + `pip`:
+
+```bash
+cd backend
+python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 # Linux / macOS:      source .venv/bin/activate
 source .venv/bin/activate
-
 pip install -r requirements-dev.txt
 ```
 
-### React Frontend Setup
+### React Frontend & Unified Dev Server
 
 ```bash
 npm install
-npm run dev
+npm run dev          # Starts FastAPI (:8000) + Vite (:5173) cleanly
+npm run stop         # Stops all running FreightIQ dev processes
+docker compose up --build   # Optional containerized Nginx + FastAPI stack
 ```
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
@@ -75,7 +83,7 @@ npm run dev
 `backend/data/cache.py` stores all market observations and adapter telemetry in `backend/data/cache.db` with Write-Ahead Logging (`PRAGMA journal_mode=WAL`). On connection initialization, `_migrate(conn)` inspects `PRAGMA table_info(source_status)` and idempotently adds `is_proxy`, `source_label`, and `notes`.
 
 <details>
-<summary><b>View SQLite Table Definitions (`observations` &amp; `source_status`)</b></summary>
+<summary><b>View SQLite Table Definitions (`observations`, `source_status`, &amp; `forecast_snapshots`)</b></summary>
 
 ```sql
 CREATE TABLE IF NOT EXISTS observations (
@@ -100,6 +108,22 @@ CREATE TABLE IF NOT EXISTS source_status (
     source_label TEXT,
     notes        TEXT
 );
+
+CREATE TABLE IF NOT EXISTS forecast_snapshots (
+    vessel_class TEXT NOT NULL,
+    origin_date  TEXT NOT NULL,
+    target_date  TEXT NOT NULL,
+    horizon_days INTEGER NOT NULL,
+    predicted    REAL NOT NULL,
+    p80_lower    REAL NOT NULL,
+    p80_upper    REAL NOT NULL,
+    model        TEXT NOT NULL,
+    created_at   TEXT NOT NULL,
+    PRIMARY KEY (vessel_class, origin_date, target_date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_forecast_snapshots_lookup
+    ON forecast_snapshots (vessel_class, target_date, horizon_days);
 ```
 
 </details>
@@ -146,12 +170,14 @@ python train.py --no-backtest      # Skip backtest scoring for faster iteration
 
 ## Testing, Linting and Diagram Generation
 
-| Suite | Command | What It Verifies |
-| :--- | :--- | :--- |
-| **Backend Pytest** | `cd backend && pytest tests -v` | Berth resolution (`berths.csv`), costing, adapter fault tolerance, circularity invariants |
-| **Root Property Tests** | `pytest tests -v` | Hypothesis invariants (`p10 <= p50 <= p90`, break-even & discount monotonicity) |
-| **Frontend Lint & Build** | `npm run lint && npm run build` | `oxlint` rules (`.oxlintrc.json`), TypeScript 6 (`tsc -b`), and Vite 8 production bundle |
-| **Unified Orchestrator** | `./run.sh --test` | Runs backend `pytest`, root `pytest`, `npm run lint`, and `npm run build` together |
-| **SVG Diagram Render** | `npm run docs:diagrams` | Regenerates light and dark SVG architecture diagrams in `docs/diagrams/` |
+| Suite                               | Command                                                                                                                                     | What It Verifies                                                                                                       |
+| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------- |
+| **Backend Lint, Format & Types**    | `cd backend && uv run ruff check . && uv run ruff format --check . && uvx pyrefly check .`                                                  | Style, formatting consistency, and static type safety across `app/`, `data/`, `models/`, and `tests/`                  |
+| **Backend Pytest**                  | `cd backend && uv run pytest -v`                                                                                                            | API envelopes, redaction guards, berth resolution, costing, ingestion, SARIMAX model guarantees, and Phase 4 endpoints |
+| **Frontend Lint, Format & Types**   | `npm run lint && npm run format:check && npm run typecheck`                                                                                 | `oxlint`, `oxfmt`, and strict TypeScript (`tsc -b`)                                                                    |
+| **Frontend Unit & Component Tests** | `npm test`                                                                                                                                  | Vitest suite (`exportReport`, `cvcEngine`, `StatePanel`, `Forecast` page)                                              |
+| **Production Build & E2E Smoke**    | `npm run build && npm run test:e2e`                                                                                                         | Vite bundle plus live 9-check API & UI smoke probe with automatic shutdown                                             |
+| **Security & Secret Scan**          | `npm audit --audit-level=moderate && uvx pip-audit --path backend/.venv/Lib/site-packages --skip-editable && python scripts/secret-scan.py` | Known dependency CVEs and committed secrets / `.env` guardrails                                                        |
+| **SVG Diagram Render**              | `npm run docs:diagrams`                                                                                                                     | Regenerates light and dark SVG architecture diagrams in `docs/diagrams/`                                               |
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>

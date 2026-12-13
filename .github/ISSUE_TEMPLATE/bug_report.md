@@ -1,9 +1,9 @@
 ---
 name: Bug Report
 about: Report a bug in SARIMAX forecasting, berth resolution, Spot/CVC costing, data ingestion, or the React UI
-title: "[BUG] "
-labels: ["bug"]
-assignees: ""
+title: '[BUG] '
+labels: ['bug']
+assignees: ''
 ---
 
 ## Bug Summary
