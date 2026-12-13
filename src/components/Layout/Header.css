@@ -10,10 +10,32 @@
   gap: 1rem;
 }
 
+.app-header__left-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.app-header__menu-btn {
+  display: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--deck);
+  border: 1px solid var(--rule-strong);
+  color: var(--chalk-dim);
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .app-header__left {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  min-width: 0;
 }
 
 .app-header__title {
@@ -48,7 +70,9 @@
   cursor: pointer;
   font-family: var(--font-ui);
   font-size: 0.75rem;
-  transition: border-color var(--transition), color var(--transition);
+  transition:
+    border-color var(--transition),
+    color var(--transition);
 }
 
 .app-header__search:hover {
@@ -84,7 +108,9 @@
   padding: 0.3rem 0.65rem;
 }
 
-.app-header__clock-icon { color: var(--chalk-faint); }
+.app-header__clock-icon {
+  color: var(--chalk-faint);
+}
 
 .app-header__clock-time {
   font-family: var(--font-mono);
@@ -113,10 +139,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--transition), color var(--transition);
+  transition:
+    background var(--transition),
+    color var(--transition);
 }
 
-.app-header__bell:hover { background: var(--deck-raised); color: var(--chalk); }
+.app-header__bell:hover {
+  background: var(--deck-raised);
+  color: var(--chalk);
+}
 
 .app-header__bell-dot {
   position: absolute;
@@ -141,16 +172,33 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--transition), color var(--transition), transform 0.2s ease;
+  transition:
+    background var(--transition),
+    color var(--transition);
 }
 .app-header__theme-toggle:hover {
   background: var(--deck-raised);
   color: var(--chalk);
-  transform: rotate(20deg);
+}
+
+@media (max-width: 900px) {
+  .app-header__clock {
+    display: none;
+  }
 }
 
 @media (max-width: 800px) {
-  .app-header__search-text, .app-header__kbd {
+  .app-header {
+    padding: 0 0.85rem;
+  }
+  .app-header__search-text,
+  .app-header__kbd {
     display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-header__menu-btn {
+    display: inline-flex;
   }
 }

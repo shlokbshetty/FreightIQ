@@ -15,7 +15,11 @@ export default function ConnectionBadge() {
 
   if (!online) {
     return (
-      <Link to="/risk" className="conn conn--offline" title="Backend unreachable. Screens are showing the data bundled with the app.">
+      <Link
+        to="/risk"
+        className="conn conn--offline"
+        title="Backend unreachable. Screens are showing the data bundled with the app."
+      >
         <span className="dot dot-amber" />
         <span>Bundled data</span>
       </Link>
@@ -27,7 +31,9 @@ export default function ConnectionBadge() {
     status?.snapshot_provenance ? `Snapshot: ${status.snapshot_provenance}` : null,
     stale ? `Stale: ${staleSources.join(', ')}` : 'All sources fresh',
     proxySources.length ? `Proxy sources: ${proxySources.join(', ')}` : null,
-  ].filter(Boolean).join(' · ');
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Link to="/risk" className={`conn ${stale ? 'conn--stale' : 'conn--live'}`} title={title}>

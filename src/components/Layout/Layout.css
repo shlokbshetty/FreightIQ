@@ -4,6 +4,7 @@
   width: 100vw;
   overflow: hidden;
   background: var(--water);
+  position: relative;
 }
 
 .app-shell__main {
@@ -19,4 +20,22 @@
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
+}
+
+.app-shell__content:focus {
+  outline: none;
+}
+
+.app-shell__backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .app-shell__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 11, 16, 0.55);
+    z-index: 190;
+  }
 }
