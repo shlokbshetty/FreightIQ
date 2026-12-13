@@ -1,44 +1,35 @@
 # Security Policy
 
-## 1. Supported Versions
-
-The following versions of **FreightIQ** (`SIH_Freight-Forecasting`) receive security updates:
+## Supported Versions
 
 | Version | FastAPI Backend | React / TypeScript Client | Supported |
 | :--- | :--- | :--- | :--- |
-| `0.2.x` (`main`) | `0.2.0` (Python 3.11–3.13) | React `19.2.8` / TS `6.0.2` | :white_check_mark: Yes |
-| `< 0.2.0` | `0.1.x` | `< 19.2` | :x: No |
+| `0.2.x` (`main`) | `0.2.0` (Python 3.11–3.13) | React `19.2.8` / TS `6.0.2` | ✅ Yes |
+| `< 0.2.0` | `0.1.x` | `< 19.2` | ❌ No |
 
----
+## Security Architecture and Controls
 
-## 2. Security Architecture & Controls
+- **Zero Required Credentials**: FreightIQ runs without third-party API keys; optional overrides (`FRED_API_KEY`, `TRADINGECONOMICS_KEY`) are read from environment variables in `backend/app/config.py` and never committed.
+- **Parameterized SQLite Queries**: `backend/data/cache.py` uses bound `?` parameters across all reads and writes to `cache.db`.
+- **Strict Pydantic v2 Boundaries**: `backend/app/schemas.py` enforces numeric bounds (`gt`, `le`, `ge`), literal enums, and query limits (`MAX_METRICS = 40`, `MAX_POINTS_PER_METRIC = 2000`).
+- **Explicit CORS Allowlist**: `backend/app/main.py` restricts origins to `FREIGHTIQ_CORS_ORIGINS` (`http://localhost:5173,http://localhost:5174` by default) for `GET`, `POST`, and `OPTIONS`.
+- **Local Model Pickles Only**: `sarimax_<class>.pkl` files are git-ignored and generated locally via `backend/train.py`. Never load untrusted `.pkl` or `.joblib` files from external sources.
 
-- **Zero Credential Requirement by Default**: FreightIQ runs without requiring third-party API keys; all configuration is read from environment variables (`backend/app/config.py`) and optional secrets (`FRED_API_KEY`, `TRADINGECONOMICS_KEY`) are never committed to source control.
-- **Parameterized SQLite Queries (`backend/data/cache.py`)**: All reads and writes to `cache.db` use bound SQLite parameters (`?`), preventing SQL injection across `/api/series` and status endpoints.
-- **Strict Pydantic v2 Boundary Validation (`backend/app/schemas.py`)**: All request bodies and query parameters enforce strict numeric bounds (`gt`, `le`, `ge`), literal enums (`VesselClassName`, `BerthOutcome`), and array length caps (`MAX_METRICS = 40`, `MAX_POINTS_PER_METRIC = 2000`) to prevent denial-of-service payloads.
-- **Explicit CORS Allowlist (`backend/app/main.py`)**: Cross-origin requests are restricted to origins declared in `FREIGHTIQ_CORS_ORIGINS` (`http://localhost:5173,http://localhost:5174` by default) and limited to `GET`, `POST`, and `OPTIONS`.
-- **Trusted Local Model Pickles (`backend/models/project.py`)**: `ProjectionBundle` `.pkl` files (`models/sarimax_<class>.pkl`) are git-ignored and generated locally by `train.py` from validated cache data. Never load untrusted `.pkl` or `.joblib` files from external sources.
+## Reporting a Vulnerability
 
----
+> [!CAUTION]
+> **Do not report security vulnerabilities through public GitHub issues, discussions, or pull requests.**
 
-## 3. Vulnerability Disclosure Process
+If you discover a vulnerability in FreightIQ:
 
-**Please do not report security vulnerabilities through public GitHub issues, discussions, or pull requests.**
+1. Submit a confidential report via GitHub's [Private Vulnerability Reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability) advisory tab on this repository, or email **shettyshlok87@gmail.com**.
+2. Include the affected component (`backend/app/routers/`, `backend/data/cache.py`, `src/lib/api.ts`, etc.), a minimal reproduction payload or script, and an impact assessment.
 
-If you identify a security vulnerability in FreightIQ:
-1. **Report Privately**: Email **security@freightiq-maritime.org** or submit a report via GitHub's [Private Vulnerability Reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing/privately-reporting-a-security-vulnerability) advisory tab.
-2. **Provide Details**:
-   - Affected component (`backend/app/routers/`, `backend/data/cache.py`, `src/lib/api.ts`, etc.).
-   - Reproducible HTTP request payload or proof-of-concept script.
-   - Assessment of potential impact.
-
----
-
-## 4. Response Timeline
+## Response Timeline
 
 | Milestone | Target SLA | Action |
 | :--- | :--- | :--- |
-| **Initial Acknowledgment** | **Within 48 hours** | Confirm receipt of the vulnerability report. |
-| **Triage & Reproduction** | **Within 5 business days** | Validate severity, scope, and affected versions. |
-| **Remediation & Patch** | **Within 14 days** | Develop, test, and merge a fix to `main`. |
-| **Public Disclosure** | **Post-Release** | Publish advisory and credit reporter in `CHANGELOG.md`. |
+| **Initial Acknowledgment** | Within 48 hours | Confirm receipt of the private report |
+| **Triage & Reproduction** | Within 5 business days | Validate severity, scope, and affected versions |
+| **Remediation & Patch** | Within 14 days | Develop, test, and merge a fix to `main` |
+| **Public Disclosure** | Post-release | Publish advisory and credit the reporter in [CHANGELOG.md](CHANGELOG.md) |

@@ -1,50 +1,53 @@
-# FreightIQ Support & Troubleshooting Guide
+# Support and Troubleshooting
 
-Need assistance setting up, training models, or troubleshooting **FreightIQ** (`SIH_Freight-Forecasting`)? This guide lists support channels, issue labels, and answers to common engineering questions.
+Need help setting up **FreightIQ**, training SARIMAX models, or diagnosing cached market feeds? Start with the documentation channels and FAQs below.
 
----
-
-## 1. Support Channels
+## Support Channels
 
 | Channel | Best For | Reference |
 | :--- | :--- | :--- |
-| **GitHub Issues** | Reproducible bugs, berth data updates, and feature proposals | `.github/ISSUE_TEMPLATE/bug_report.md` / `feature_request.md` |
-| **Architecture & API Docs** | SARIMAX model specification, berth resolver logic, and REST schemas | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) & [docs/API.md](docs/API.md) |
-| **Port Provenance Docs** | Verifying port authority sources for East Coast India berths | [backend/data/ports/PROVENANCE.md](backend/data/ports/PROVENANCE.md) |
-| **Developer Guide** | Local setup, snapshot scripts, and pytest / Hypothesis commands | [DEVELOPMENT.md](DEVELOPMENT.md) |
+| **Documentation Hub** | Guided index across architecture, API, and developer docs | [docs/README.md](docs/README.md) |
+| **GitHub Issues** | Reproducible bugs, berth updates, and feature requests | [Bug Report](.github/ISSUE_TEMPLATE/bug_report.md) · [Feature Request](.github/ISSUE_TEMPLATE/feature_request.md) |
+| **Architecture & API** | SARIMAX math, berth cascade, and REST contracts | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API.md](docs/API.md) |
+| **Port Provenance** | Verifying East Coast India port authority references | [backend/data/ports/PROVENANCE.md](backend/data/ports/PROVENANCE.md) |
+| **Developer Guide** | Local setup, snapshot scripts, and test commands | [DEVELOPMENT.md](DEVELOPMENT.md) |
 
----
-
-## 2. Issue Tracker Labels
+## Issue Tracker Labels
 
 - `bug`: Incorrect calculation, API error, or UI rendering defect.
 - `enhancement`: New analytical feature, chart, or chartering structure.
 - `domain:sarimax-forecast`: `backend/models/project.py`, `train.py`, or `/api/forecast` issues.
-- `domain:berth-resolver`: `backend/data/ports/resolver.py`, `berths.csv`, `lighterage_nodes.csv`, or `/api/match` issues.
-- `domain:costing-cvc`: `backend/app/costing.py`, `/api/contract`, `/api/evaluate`, or `src/lib/cvcEngine.ts` issues.
-- `domain:ingestion-cache`: `backend/data/adapters/`, `cache.py`, `snapshot.json`, or `/api/data/status` issues.
-- `domain:frontend-ui`: React 19 pages (`src/pages/`), `useApiResource`, or Leaflet/Recharts components.
+- `domain:berth-resolver`: `backend/data/ports/resolver.py`, `berths.csv`, or `/api/match` issues.
+- `domain:costing-cvc`: `backend/app/costing.py`, `/api/contract`, `/api/evaluate`, or `src/lib/cvcEngine.ts`.
+- `domain:ingestion-cache`: `backend/data/adapters/`, `cache.py`, `snapshot.json`, or `/api/data/status`.
+- `domain:frontend-ui`: React 19 views (`src/pages/`), `useApiResource`, or Leaflet/Recharts components.
 
----
+## Frequently Asked Questions
 
-## 3. Project-Specific FAQs
+<details open>
+<summary><b>Why does `pip install -r requirements.txt` fail or compile from source?</b></summary>
 
-### Q1: Why does `pip install -r requirements.txt` fail or hang while building `statsmodels` or `pandas`?
+You are likely running Python 3.14, where pre-built `statsmodels` or `pandas` wheels may not be published yet. Use **CPython 3.11, 3.12, or 3.13** (or install `uv`, which `./run.sh` uses to provision Python 3.12 automatically).
 
-**Answer**: You are likely running Python `3.14`, which does not yet have pre-built manylinux/Windows wheels for `statsmodels >=0.14,<0.15` and attempts to compile C/Fortran extensions from source. Use **CPython `3.11`, `3.12`, or `3.13`** (or install `uv`, which `./run.sh` automatically uses to download CPython `3.12`).
+</details>
 
-### Q2: Why does `/api/data/status` report `"is_stale": true` for adapters on a fresh clone?
+<details>
+<summary><b>Why does `/api/data/status` report `"is_stale": true` after a fresh clone?</b></summary>
 
-**Answer**: By design, `backend/data/snapshot.json` seeds `cache.db` on startup without making network calls (`FREIGHTIQ_REFRESH_ON_STARTUP` defaults to `False`). Seeded observations carry the timestamp of the snapshot and are honestly flagged as `is_stale: true` until the hourly scheduler runs or you trigger `POST /api/data/refresh` (or run `python scripts/refresh_snapshot.py`).
+By design, `backend/data/snapshot.json` seeds `cache.db` on startup without making outbound network calls (`FREIGHTIQ_REFRESH_ON_STARTUP` defaults to `False`). Seeded rows preserve the snapshot timestamp and are flagged `is_stale: true` until the hourly scheduler runs or you trigger `POST /api/data/refresh` (or run `python scripts/refresh_snapshot.py`).
 
-### Q3: Why does `/api/forecast` return `"model": "naive-fallback"`?
+</details>
 
-**Answer**: Model pickles (`backend/models/sarimax_<class>.pkl`) are git-ignored so binary blobs are not committed to git. Run `cd backend && python train.py` (or `./run.sh --retrain`) to fit the SARIMAX pickles from `cache.db`. Once generated, restart the FastAPI server and `/api/forecast` will return `"model": "sarimax"`.
+<details>
+<summary><b>Why does `/api/forecast` return `"model": "naive-fallback"`?</b></summary>
 
-### Q4: How do I prove the application works 100% offline?
+Model pickles (`backend/models/sarimax_<class>.pkl`) are git-ignored so binary blobs are not tracked in Git. Run `cd backend && python train.py` (or `./run.sh --retrain`) and restart FastAPI to serve full SARIMAX projections.
 
-**Answer**: Run `./run.sh --offline` or start the backend with `FREIGHTIQ_OFFLINE=1 uvicorn app.main:app --port 8000`. All outbound adapter calls are blocked at the transport boundary, and every API endpoint and React screen continues to operate from `cache.db` and `snapshot.json`.
+</details>
 
-### Q5: How do I stop background processes if ports `8000` or `5173` remain bound?
+<details>
+<summary><b>How do I verify 100% offline operation or free stuck ports (`8000` / `5173`)?</b></summary>
 
-**Answer**: Run `./run.sh --stop` to cleanly terminate any processes listening on `FREIGHTIQ_API_PORT` (`8000`) and `FREIGHTIQ_WEB_PORT` (`5173`).
+Run `./run.sh --offline` (or `FREIGHTIQ_OFFLINE=1 uvicorn app.main:app --port 8000`) to block all outbound HTTP calls while continuing to serve from `cache.db` and `snapshot.json`. To terminate lingering listeners on ports `8000` and `5173`, run `./run.sh --stop`.
+
+</details>
