@@ -65,9 +65,7 @@ def test_zim_never_reaches_the_dry_bulk_model():
     assert "zim" in equity.MACRO_SENTIMENT_TICKERS
     assert "zim" not in equity.DRY_BULK_TICKERS
     assert not any("zim" in f for f in project.FEATURES)
-    assert not any(
-        "zim" in metric for metrics in project.FEATURE_METRICS.values() for metric in metrics
-    )
+    assert not any("zim" in metric for metrics in project.FEATURE_METRICS.values() for metric in metrics)
 
 
 def test_every_feature_column_has_a_source_or_comes_from_the_calendar():

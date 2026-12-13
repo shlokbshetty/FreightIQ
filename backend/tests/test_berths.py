@@ -16,12 +16,17 @@ from data.ports.resolver import Outcome, laden_draft_at_class, resolve_berth
 def resolve_class(port: str, commodity: str, vessel_class: str, tonnes: float):
     spec = VESSEL_SPECS[vessel_class]
     return resolve_berth(
-        port, commodity, laden_draft_at_class(vessel_class, tonnes), tonnes,
-        loa_m=spec.loa_m, beam_m=spec.beam_m,
+        port,
+        commodity,
+        laden_draft_at_class(vessel_class, tonnes),
+        tonnes,
+        loa_m=spec.loa_m,
+        beam_m=spec.beam_m,
     )
 
 
 # ── The data itself ───────────────────────────────────────────────────────────
+
 
 def test_every_berth_carries_provenance():
     """The whole point of the berth table is that each number is attributable."""
@@ -51,9 +56,11 @@ def test_tide_allowance_is_additive_not_absolute():
 
 # ── Vizag, which is two basins in one table ───────────────────────────────────
 
+
 def test_vizag_capesize_iron_ore_goes_to_the_outer_harbour():
     r = resolve_class("Visakhapatnam", "iron_ore", "Capesize", 160_000)
     assert r.outcome is Outcome.ACCEPT_ALL_TIDE
+    assert r.berth is not None
     assert r.berth.berth_id.startswith("VZG-OH")
 
 
@@ -61,15 +68,18 @@ def test_vizag_supramax_coal_goes_to_the_inner_harbour():
     """A Supramax parcel must not tie up an eighteen-metre Capesize quay."""
     r = resolve_class("Visakhapatnam", "thermal_coal", "Supramax", 55_000)
     assert r.outcome is Outcome.ACCEPT_ALL_TIDE
+    assert r.berth is not None
     assert r.berth.berth_id.startswith("VZG-IH")
 
 
 def test_vizag_fertiliser_never_reaches_the_outer_harbour():
     r = resolve_class("Visakhapatnam", "fertiliser", "Handysize", 35_000)
+    assert r.berth is not None
     assert r.berth.berth_id.startswith("VZG-IH")
 
 
 # ── Haldia, which is the lighterage case ──────────────────────────────────────
+
 
 def test_haldia_handysize_berths_on_the_tide():
     r = resolve_class("Haldia", "thermal_coal", "Handysize", 30_000)
@@ -98,6 +108,7 @@ def test_haldia_capesize_is_blocked_on_length_not_draft():
 
 
 # ── General behaviour ─────────────────────────────────────────────────────────
+
 
 def test_commodity_gates_before_anything_else():
     r = resolve_class("Dhamra", "grain", "Panamax", 40_000)

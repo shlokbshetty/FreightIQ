@@ -26,6 +26,7 @@ os.environ.setdefault("FREIGHTIQ_REFRESH_ON_STARTUP", "0")
 @pytest.fixture(scope="session")
 def snapshot_path() -> Path:
     from app import config
+
     return config.SNAPSHOT_FILE
 
 

@@ -8,11 +8,13 @@ against app/costing.py.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from app import costing
 
-BASE = dict(
+BASE: dict[str, Any] = dict(
     load_port_id="newcastle",
     discharge_port_id="paradip",
     vessel_class="Supramax",
@@ -24,11 +26,11 @@ BASE = dict(
 )
 
 
-def evaluate(**overrides):
-    args = dict(BASE)
+def evaluate(**overrides: Any) -> dict[str, Any]:
+    args: dict[str, Any] = dict(BASE)
     args.update(overrides)
-    rate = args.pop("rate", 18.40)
-    voyages = args["num_voyages"]
+    rate = float(args.pop("rate", 18.40))
+    voyages = int(args["num_voyages"])
     args.setdefault("market_rate_usd_per_t", rate)
     args.setdefault("voyage_rates", [rate] * voyages)
     args.setdefault("voyage_rate_sd", [rate * 0.07] * voyages)
@@ -37,6 +39,7 @@ def evaluate(**overrides):
 
 
 # ── The break-even identity ───────────────────────────────────────────────────
+
 
 def test_at_the_break_even_rate_both_programmes_cost_the_same():
     """The defining property. If it does not hold, the headline number is wrong
@@ -74,6 +77,7 @@ def test_spot_above_break_even_favours_the_lock():
 
 # ── Discount monotonicity ─────────────────────────────────────────────────────
 
+
 def test_zero_discount_locks_at_the_market_rate():
     r = evaluate(cvc_discount_pct=0.0)
     assert r["locked_rate_usd_per_t"] == pytest.approx(r["market_rate_usd_per_t"], abs=1e-6)
@@ -83,7 +87,7 @@ def test_locked_rate_falls_monotonically_with_discount():
     discounts = [0.0, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0]
     rates = [evaluate(cvc_discount_pct=d)["locked_rate_usd_per_t"] for d in discounts]
     assert rates == sorted(rates, reverse=True)
-    assert all(a > b for a, b in zip(rates, rates[1:]))
+    assert all(a > b for a, b in zip(rates, rates[1:], strict=False))
 
 
 def test_a_deeper_discount_never_makes_the_cvc_worse():
@@ -101,10 +105,11 @@ def test_a_fifteen_percent_discount_cuts_the_rate_by_fifteen_percent():
 def test_break_even_falls_as_the_discount_deepens():
     """A cheaper lock is harder for spot to beat, so the bar drops."""
     values = [evaluate(cvc_discount_pct=d)["break_even_usd_per_t"] for d in (0.0, 5.0, 10.0, 15.0)]
-    assert all(a > b for a, b in zip(values, values[1:]))
+    assert all(a > b for a, b in zip(values, values[1:], strict=False))
 
 
 # ── Scale and structure ───────────────────────────────────────────────────────
+
 
 def test_totals_scale_with_the_number_of_voyages():
     one = evaluate(num_voyages=1)

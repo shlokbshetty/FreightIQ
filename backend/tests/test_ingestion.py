@@ -11,14 +11,13 @@ import pandas as pd
 import pytest
 
 from data import cache, ingest
-from data.adapters import build_adapters
 from data.adapters.base import SourceAdapter, StaleSeriesError, yahoo_close
-
 
 # ── One dead source must never take down the rest ─────────────────────────────
 
+
 class ExplodingAdapter(SourceAdapter):
-    name = "baltic"          # shadows a namespace that the snapshot fills
+    name = "baltic"  # shadows a namespace that the snapshot fills
     source_label = "deliberately broken"
     is_proxy = True
 
@@ -65,12 +64,14 @@ class _StubAdapter(SourceAdapter):
     source_label = "stub"
 
     def fetch(self):
-        return pd.DataFrame({
-            "timestamp": [pd.Timestamp(date.today())],
-            "metric": ["congestion.Paradip.wait_days"],
-            "value": [3.5],
-            "source": ["test"],
-        })
+        return pd.DataFrame(
+            {
+                "timestamp": [pd.Timestamp(date.today())],
+                "metric": ["congestion.Paradip.wait_days"],
+                "value": [3.5],
+                "source": ["test"],
+            }
+        )
 
 
 def test_status_reports_staleness_proxy_and_label(conn):
@@ -88,6 +89,7 @@ def test_status_reports_staleness_proxy_and_label(conn):
 
 
 # ── The offline guarantee ─────────────────────────────────────────────────────
+
 
 def test_snapshot_seeds_a_cold_cache(cache_db):
     conn = cache.connect(cache_db)
@@ -121,23 +123,27 @@ def test_freight_rates_are_derived_from_the_snapshot(conn):
 def test_per_tonne_rates_fall_as_the_ship_gets_bigger(conn):
     """A Capesize spreads one voyage over five times the cargo. Any run where
     Handysize prices below Capesize means the calibration has been inverted."""
-    rates = {
-        c: cache.latest_observation(conn, f"freight.rate.{c}")["value"]
-        for c in ingest.CLASS_DRIVERS
-    }
+    rates: dict[str, float] = {}
+    for vessel_class in ingest.CLASS_DRIVERS:
+        row = cache.latest_observation(conn, f"freight.rate.{vessel_class}")
+        assert row is not None
+        rates[vessel_class] = float(row["value"])
     assert rates["capesize"] < rates["panamax"] < rates["supramax"] < rates["handysize"]
 
 
 # ── Superseding seeded rows ───────────────────────────────────────────────────
 
+
 def test_live_data_supersedes_seeded_rows_it_covers(conn):
     metric = "congestion.Paradip.wait_days"
     before = cache.latest_observation(conn, metric)
+    assert before is not None
     assert before["source"].startswith("synthetic:")
 
     ingest.refresh_all(conn, [_StubAdapter()])
 
     after = cache.latest_observation(conn, metric)
+    assert after is not None
     assert after["source"] == "test", (
         "a seeded row dated today shadowed the live value; latest_observation "
         "would keep returning fiction after a successful refresh"
@@ -166,6 +172,7 @@ def test_seeded_history_before_the_live_window_survives(conn):
 
 # ── The staleness guard ───────────────────────────────────────────────────────
 
+
 def test_a_frozen_series_is_rejected_rather_than_ingested():
     """Yahoo serves the full history of a dead contract, so an emptiness check
     passes it. This is the guard that caught MTF=F, frozen since December 2025."""
@@ -183,9 +190,14 @@ def test_a_frozen_series_is_rejected_rather_than_ingested():
 
     from app import config
 
-    sys.modules["yfinance"] = types.SimpleNamespace(Ticker=lambda _t: _Fake())
+    class _FakeYFinance(types.ModuleType):
+        @staticmethod
+        def Ticker(_t: str):
+            return _Fake()
+
+    sys.modules["yfinance"] = _FakeYFinance("yfinance")
     offline = config.OFFLINE_MODE
-    config.OFFLINE_MODE = False   # the suite runs offline; this one call must go through
+    config.OFFLINE_MODE = False  # the suite runs offline; this one call must go through
     try:
         with pytest.raises(StaleSeriesError):
             yahoo_close("DEAD=F", max_age_days=10)
@@ -204,16 +216,29 @@ def test_a_frozen_series_is_rejected_rather_than_ingested():
 
 # ── The AIS adapter, against a file rather than committed fake data ───────────
 
+
 def test_ais_adapter_derives_corridors_and_draft_distributions(tmp_path: Path):
     from data.adapters.ais import AISAdapter
 
     corridors = tmp_path / "corridors.json"
-    corridors.write_text(json.dumps({"corridors": [
-        {"id": "bay_of_bengal", "name": "Bay of Bengal",
-         "bbox": {"lat_min": 5, "lat_max": 22.5, "lon_min": 80, "lon_max": 95}},
-        {"id": "elsewhere", "name": "Elsewhere",
-         "bbox": {"lat_min": 50, "lat_max": 60, "lon_min": -10, "lon_max": 5}},
-    ]}))
+    corridors.write_text(
+        json.dumps(
+            {
+                "corridors": [
+                    {
+                        "id": "bay_of_bengal",
+                        "name": "Bay of Bengal",
+                        "bbox": {"lat_min": 5, "lat_max": 22.5, "lon_min": 80, "lon_max": 95},
+                    },
+                    {
+                        "id": "elsewhere",
+                        "name": "Elsewhere",
+                        "bbox": {"lat_min": 50, "lat_max": 60, "lon_min": -10, "lon_max": 5},
+                    },
+                ]
+            }
+        )
+    )
 
     positions = tmp_path / "ais.csv"
     with positions.open("w", newline="") as fh:
