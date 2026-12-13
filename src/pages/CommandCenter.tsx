@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  AlertTriangle, ArrowRight, CalendarClock, Ship, Sparkles, Anchor
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarClock, Ship, Sparkles, Anchor } from 'lucide-react';
 import { apiGet } from '../lib/api';
 import { useApiResource } from '../hooks/useApiResource';
 import { useDataStatus } from '../context/dataStatus';
@@ -30,7 +28,8 @@ const HEADLINE_METRICS = [
 ].join(',');
 
 function lastAndPrior(points: { value: number }[] | undefined, back = 5) {
-  if (!points || points.length === 0) return { now: null as number | null, move: null as number | null };
+  if (!points || points.length === 0)
+    return { now: null as number | null, move: null as number | null };
   const now = points[points.length - 1].value;
   const prior = points[Math.max(0, points.length - 1 - back)]?.value;
   const move = prior && prior !== 0 ? ((now - prior) / prior) * 100 : null;
@@ -65,16 +64,19 @@ export default function CommandCenter() {
   const coal = lastAndPrior(s['commodity.coal.api2']?.points);
 
   const rates = useMemo(
-    () => VESSEL_CLASSES.map(cls => ({
-      cls,
-      color: VESSEL_SPECS[cls].color,
-      ...lastAndPrior(s[`freight.rate.${cls.toLowerCase()}`]?.points),
-    })),
+    () =>
+      VESSEL_CLASSES.map((cls) => ({
+        cls,
+        color: VESSEL_SPECS[cls].color,
+        ...lastAndPrior(s[`freight.rate.${cls.toLowerCase()}`]?.points),
+      })),
     [s],
   );
 
   const fmt = (n: number | null, digits = 2, prefix = '') =>
-    n === null ? '—' : `${prefix}${n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+    n === null
+      ? '—'
+      : `${prefix}${n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 
   const stats = [
     {
@@ -120,11 +122,14 @@ export default function CommandCenter() {
       .slice(0, 5);
   }, [ports.data]);
 
-  const staleSources = sources.filter(x => x.is_stale).map(x => x.source);
+  const staleSources = sources.filter((x) => x.is_stale).map((x) => x.source);
 
   const buildTicker = () => {
     const items: string[] = [];
-    if (bdi.now !== null) items.push(`BDI ${bdi.now.toFixed(0)}${bdi.move !== null ? ` ${bdi.move >= 0 ? '▲' : '▼'}${Math.abs(bdi.move).toFixed(1)}%` : ''}`);
+    if (bdi.now !== null)
+      items.push(
+        `BDI ${bdi.now.toFixed(0)}${bdi.move !== null ? ` ${bdi.move >= 0 ? '▲' : '▼'}${Math.abs(bdi.move).toFixed(1)}%` : ''}`,
+      );
     for (const r of rates) if (r.now !== null) items.push(`${r.cls} $${r.now.toFixed(2)}/T`);
     if (bunker.now !== null) items.push(`VLSFO $${bunker.now.toFixed(0)}/T`);
     if (fx.now !== null) items.push(`USD/INR ${fx.now.toFixed(2)}`);
@@ -153,7 +158,9 @@ export default function CommandCenter() {
         <div className="ticker-wrap">
           <div className="ticker-inner">
             {[...ticker, ...ticker].map((item, i) => (
-              <span key={i} className="cc__ticker-item">{item}</span>
+              <span key={i} className="cc__ticker-item">
+                {item}
+              </span>
             ))}
           </div>
         </div>
@@ -173,13 +180,14 @@ export default function CommandCenter() {
 
         {/* High-Level KPI Stat Cards */}
         <div className="grid-4 cc__stats">
-          {stats.map(st => {
+          {stats.map((st) => {
             const up = (st.move ?? 0) >= 0;
             const good = st.invert ? !up : up;
             const badgeVariant = st.move === null ? 'muted' : good ? 'green' : 'red';
-            const badgeText = st.move === null
-              ? 'No move'
-              : `${up ? '▲' : '▼'} ${Math.abs(st.move).toFixed(1)}% / wk`;
+            const badgeText =
+              st.move === null
+                ? 'No move'
+                : `${up ? '▲' : '▼'} ${Math.abs(st.move).toFixed(1)}% / wk`;
 
             return (
               <StatCard
@@ -199,7 +207,7 @@ export default function CommandCenter() {
           {/* Vessel Class Rates */}
           <Card title="Route Rates by Vessel Class" subtitle="Per-tonne freight benchmark overview">
             <div className="cc__rate-rows">
-              {rates.map(r => (
+              {rates.map((r) => (
                 <div className="cc__rate-row" key={r.cls}>
                   <span className="cc__rate-dot" style={{ background: r.color }} />
                   <span className="cc__rate-cls">{r.cls}</span>
@@ -208,31 +216,49 @@ export default function CommandCenter() {
                   </span>
                   <span className="cc__rate-badge">
                     <Badge variant={(r.move ?? 0) >= 0 ? 'red' : 'green'} dot>
-                      {r.move === null ? '0.0%' : `${r.move >= 0 ? '+' : '−'}${Math.abs(r.move).toFixed(1)}%`}
+                      {r.move === null
+                        ? '0.0%'
+                        : `${r.move >= 0 ? '+' : '−'}${Math.abs(r.move).toFixed(1)}%`}
                     </Badge>
                   </span>
                 </div>
               ))}
             </div>
             <p className="cc__market-note">
-              Per-tonne freight rates scale inversely with vessel deadweight tonnage. Capesize spreads voyage cost over 5× the cargo of a Handysize.
+              Per-tonne freight rates scale inversely with vessel deadweight tonnage. Capesize
+              spreads voyage cost over 5× the cargo of a Handysize.
             </p>
           </Card>
 
           {/* Port Queue Watchlist */}
           <Card title="Ports Worth Watching" subtitle="Congestion & waiting time watchlist">
             {watchlist.length === 0 ? (
-              <p className="cc__no-move">No congestion data. Start backend services to populate live port status.</p>
+              <p className="cc__no-move">
+                No congestion data. Start backend services to populate live port status.
+              </p>
             ) : (
               <div className="cc__watch-rows">
-                {watchlist.map(p => {
+                {watchlist.map((p) => {
                   const wait = p.live.wait_days;
-                  const tone = wait === null ? capTone(p.congestion_level) : wait >= 5 ? 'red' : wait >= 3 ? 'amber' : 'green';
+                  const tone =
+                    wait === null
+                      ? capTone(p.congestion_level)
+                      : wait >= 5
+                        ? 'red'
+                        : wait >= 3
+                          ? 'amber'
+                          : 'green';
                   return (
-                    <button key={p.id} className="cc__watch-row" onClick={() => navigate('/matcher')}>
+                    <button
+                      key={p.id}
+                      className="cc__watch-row"
+                      onClick={() => navigate('/matcher')}
+                    >
                       <span className="cc__watch-name-wrap">
                         <Badge variant={tone} dot>
-                          {wait === null ? p.congestion_level.toUpperCase() : `${wait.toFixed(1)} d wait`}
+                          {wait === null
+                            ? p.congestion_level.toUpperCase()
+                            : `${wait.toFixed(1)} d wait`}
                         </Badge>
                         <span className="cc__watch-name">{p.name}</span>
                       </span>
@@ -245,7 +271,8 @@ export default function CommandCenter() {
               </div>
             )}
             <p className="cc__market-note">
-              Queuing days directly impact demurrage risk. Fast discharge rates are offset by long anchorage queues.
+              Queuing days directly impact demurrage risk. Fast discharge rates are offset by long
+              anchorage queues.
             </p>
           </Card>
 
@@ -253,13 +280,35 @@ export default function CommandCenter() {
           <Card title="Where to Go Next" subtitle="Key analytics & simulation tools">
             <div className="cc__quick-grid">
               {[
-                { label: 'Contract Simulator (Spot vs CVC)', to: '/contracts', icon: Ship, desc: 'Model charter structures' },
-                { label: 'Market Entry Timing', to: '/timing', icon: CalendarClock, desc: 'Calculate delay exposure' },
-                { label: 'Vessel & Cargo Matcher', to: '/matcher', icon: Anchor, desc: 'Check berth compatibility' },
-                { label: 'Risk & Data Health', to: '/risk', icon: AlertTriangle, desc: 'Source freshness status' },
-              ].map(a => (
+                {
+                  label: 'Contract Simulator (Spot vs CVC)',
+                  to: '/contracts',
+                  icon: Ship,
+                  desc: 'Model charter structures',
+                },
+                {
+                  label: 'Market Entry Timing',
+                  to: '/timing',
+                  icon: CalendarClock,
+                  desc: 'Calculate delay exposure',
+                },
+                {
+                  label: 'Vessel & Cargo Matcher',
+                  to: '/matcher',
+                  icon: Anchor,
+                  desc: 'Check berth compatibility',
+                },
+                {
+                  label: 'Risk & Data Health',
+                  to: '/risk',
+                  icon: AlertTriangle,
+                  desc: 'Source freshness status',
+                },
+              ].map((a) => (
                 <button key={a.to} className="cc__quick-btn" onClick={() => navigate(a.to)}>
-                  <span className="cc__quick-icon"><a.icon size={15} /></span>
+                  <span className="cc__quick-icon">
+                    <a.icon size={15} />
+                  </span>
                   <div className="cc__quick-text">
                     <span className="cc__quick-title">{a.label}</span>
                     <span className="cc__quick-desc">{a.desc}</span>

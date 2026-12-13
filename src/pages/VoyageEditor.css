@@ -21,7 +21,9 @@
   color: var(--chalk-dim);
   text-align: center;
 }
-.ve-empty__icon { color: var(--chalk-faint); }
+.ve-empty__icon {
+  color: var(--chalk-faint);
+}
 
 /* ── Header ─────────────────────────────────────────────── */
 .ve-header {
@@ -47,9 +49,14 @@
   padding: 0.3rem 0.7rem;
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--transition), color var(--transition);
+  transition:
+    background var(--transition),
+    color var(--transition);
 }
-.ve-back:hover { background: var(--deck); color: var(--chalk); }
+.ve-back:hover {
+  background: var(--deck);
+  color: var(--chalk);
+}
 
 .ve-header__title {
   flex: 1;
@@ -58,8 +65,14 @@
   gap: 0.75rem;
   min-width: 0;
 }
-.ve-header__title h1 { font-size: 0.95rem; font-weight: 600; }
-.ve-header__title p  { font-size: 0.72rem; color: var(--chalk-dim); }
+.ve-header__title h1 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.ve-header__title p {
+  font-size: 0.72rem;
+  color: var(--chalk-dim);
+}
 
 .ve-vessel-badge {
   display: inline-flex;
@@ -84,7 +97,7 @@
   color: var(--sig-green);
   font-size: 0.75rem;
   font-weight: 600;
-  border: 1px solid rgba(61,220,132,0.25);
+  border: 1px solid rgba(61, 220, 132, 0.25);
   white-space: nowrap;
 }
 
@@ -184,9 +197,15 @@
   border: 1px solid var(--rule);
   overflow: hidden;
 }
-.ve-port-card--ok     { border-color: rgba(61,220,132,0.25); }
-.ve-port-card--warn   { border-color: rgba(240,165,0,0.3); }
-.ve-port-card--blocked{ border-color: rgba(224,92,92,0.35); }
+.ve-port-card--ok {
+  border-color: rgba(61, 220, 132, 0.25);
+}
+.ve-port-card--warn {
+  border-color: rgba(240, 165, 0, 0.3);
+}
+.ve-port-card--blocked {
+  border-color: rgba(224, 92, 92, 0.35);
+}
 
 .ve-port-card__header {
   display: flex;
@@ -198,7 +217,9 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
-.ve-port-card__header .badge { margin-left: auto; }
+.ve-port-card__header .badge {
+  margin-left: auto;
+}
 
 .ve-port-card__stats {
   display: grid;
@@ -246,25 +267,34 @@
   border: 1px solid;
   font-size: 0.8rem;
 }
-.ve-verdict--green { background: var(--sig-green-dim); border-color: rgba(61,220,132,0.3); }
-.ve-verdict--red   { background: var(--sig-red-dim);   border-color: rgba(224,92,92,0.3); }
+.ve-verdict--green {
+  background: var(--sig-green-dim);
+  border-color: rgba(61, 220, 132, 0.3);
+}
+.ve-verdict--red {
+  background: var(--sig-red-dim);
+  border-color: rgba(224, 92, 92, 0.3);
+}
 
 .ve-verdict__dot {
-  width: 8px; height: 8px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
-  animation: pulse 2s infinite;
 }
-.ve-verdict--green .ve-verdict__dot { background: var(--sig-green); box-shadow: 0 0 8px var(--sig-green); }
-.ve-verdict--red   .ve-verdict__dot { background: var(--sig-red);   box-shadow: 0 0 8px var(--sig-red); }
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+.ve-verdict--green .ve-verdict__dot {
+  background: var(--sig-green);
+}
+.ve-verdict--red .ve-verdict__dot {
+  background: var(--sig-red);
 }
 
-.ve-verdict__text { flex: 1; }
-.ve-verdict__text strong { font-weight: 600; }
+.ve-verdict__text {
+  flex: 1;
+}
+.ve-verdict__text strong {
+  font-weight: 600;
+}
 
 .ve-verdict__tag {
   font-family: var(--font-mono);
@@ -275,8 +305,14 @@
   border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
-.ve-verdict--green .ve-verdict__tag { background: rgba(61,220,132,0.15); color: var(--sig-green); }
-.ve-verdict--red   .ve-verdict__tag { background: rgba(224,92,92,0.15);  color: var(--sig-red); }
+.ve-verdict--green .ve-verdict__tag {
+  background: rgba(61, 220, 132, 0.15);
+  color: var(--sig-green);
+}
+.ve-verdict--red .ve-verdict__tag {
+  background: rgba(224, 92, 92, 0.15);
+  color: var(--sig-red);
+}
 
 /* ── KPI grid ────────────────────────────────────────────── */
 .ve-kpis {
@@ -284,7 +320,11 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 0.75rem;
 }
-@media (max-width: 1200px) { .ve-kpis { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 1200px) {
+  .ve-kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 
 .ve-kpi {
   background: var(--hull);
@@ -319,9 +359,13 @@
 }
 
 /* ── Voyage table ────────────────────────────────────────── */
-.ve-table-card { padding: 1rem 1.25rem; }
+.ve-table-card {
+  padding: 1rem 1.25rem;
+}
 
-.ve-table-scroll { overflow-x: auto; }
+.ve-table-scroll {
+  overflow-x: auto;
+}
 
 .ve-table {
   width: 100%;
@@ -344,12 +388,29 @@
   border-bottom: 1px solid var(--rule);
   color: var(--chalk-dim);
 }
-.ve-table tbody tr:last-child td { border-bottom: none; }
-.ve-table__label { font-weight: 600; color: var(--chalk); font-family: var(--font-mono); font-size: 0.7rem; }
-.ve-num { text-align: right; padding-left: 1rem; }
-.ve-muted { color: var(--chalk-faint); font-size: 0.7rem; }
-.ve-col-spot { color: #c87941; }
-.ve-col-cvc  { color: #5a93e8; }
+.ve-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.ve-table__label {
+  font-weight: 600;
+  color: var(--chalk);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+.ve-num {
+  text-align: right;
+  padding-left: 1rem;
+}
+.ve-muted {
+  color: var(--chalk-faint);
+  font-size: 0.7rem;
+}
+.ve-col-spot {
+  color: #c87941;
+}
+.ve-col-cvc {
+  color: #5a93e8;
+}
 
 .ve-table__total td {
   font-weight: 600;
@@ -366,18 +427,25 @@
   gap: 1rem;
   padding: 1rem 1.25rem;
   background: var(--sig-green-dim);
-  border: 1px solid rgba(61,220,132,0.3);
+  border: 1px solid rgba(61, 220, 132, 0.3);
   border-radius: var(--radius);
-  animation: slideIn 0.3s ease;
 }
-@keyframes slideIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+.ve-lock-confirm__icon {
+  color: var(--sig-green);
+  flex-shrink: 0;
 }
-.ve-lock-confirm__icon { color: var(--sig-green); flex-shrink: 0; }
-.ve-lock-confirm > div { flex: 1; }
-.ve-lock-confirm strong { font-size: 0.85rem; display: block; margin-bottom: 0.2rem; }
-.ve-lock-confirm p { font-size: 0.72rem; color: var(--chalk-dim); }
+.ve-lock-confirm > div {
+  flex: 1;
+}
+.ve-lock-confirm strong {
+  font-size: 0.85rem;
+  display: block;
+  margin-bottom: 0.2rem;
+}
+.ve-lock-confirm p {
+  font-size: 0.72rem;
+  color: var(--chalk-dim);
+}
 
 /* ── Slider (reuse cc-slider style) ──────────────────────── */
 .cc-slider {

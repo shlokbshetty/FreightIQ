@@ -12,21 +12,30 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { AlertTriangle, Download, Printer } from 'lucide-react';
 import {
-  ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Legend,
+  ComposedChart,
+  Area,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
 } from 'recharts';
 import { evaluate, fetchPorts, horizonToVoyages } from '../lib/evaluateApi';
 import type { EvaluationResult, PortResponse } from '../lib/evaluateApi';
+import { exportEvaluationCsv, exportEvaluationJson, printDecisionBrief } from '../lib/exportReport';
 import './Evaluate.css';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const VESSEL_CODES = ['HANDYSIZE', 'SUPRAMAX', 'PANAMAX', 'CAPESIZE'] as const;
-type VesselCode = typeof VESSEL_CODES[number];
+type VesselCode = (typeof VESSEL_CODES)[number];
 
 const HORIZONS: { label: string; months: 1 | 3 | 6 }[] = [
-  { label: '1 Month',  months: 1 },
+  { label: '1 Month', months: 1 },
   { label: '3 Months', months: 3 },
   { label: '6 Months', months: 6 },
 ];
@@ -77,8 +86,8 @@ export default function Evaluate() {
   const [horizonMonths, setHorizonMonths] = useState<1 | 3 | 6>(3);
   const [cvcDiscount, setCvcDiscount] = useState<number>(5.0);
 
-  const originOptions = ports.filter(p => !p.is_anchorage);
-  const destOptions = ports.filter(p => !p.is_anchorage && p.code !== originCode);
+  const originOptions = ports.filter((p) => !p.is_anchorage);
+  const destOptions = ports.filter((p) => !p.is_anchorage && p.code !== originCode);
 
   // ── Result state ───────────────────────────────────────────────────────────
   const [result, setResult] = useState<EvaluationResult | null>(null);
@@ -116,7 +125,9 @@ export default function Evaluate() {
   // Auto-trigger when any input changes
   useEffect(() => {
     triggerEval();
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [triggerEval]);
 
   // ── Chart data from result ─────────────────────────────────────────────────
@@ -132,23 +143,46 @@ export default function Evaluate() {
     : [];
 
   // ── Validation helpers ─────────────────────────────────────────────────────
-  const cargoError = cargoTonnage < 1000 || cargoTonnage > 500000
-    ? 'Cargo must be between 1,000 and 500,000 MT'
-    : null;
+  const cargoError =
+    cargoTonnage < 1000 || cargoTonnage > 500000
+      ? 'Cargo must be between 1,000 and 500,000 MT'
+      : null;
 
   return (
     <div className="eval-page">
-
       {/* ── Hero Banner ──────────────────────────────────────────────────── */}
       {result && (
-        <div className={`eval-banner ${result.is_cvc_favorable ? 'eval-banner--green' : 'eval-banner--amber'}`}>
+        <div
+          className={`eval-banner ${result.is_cvc_favorable ? 'eval-banner--green' : 'eval-banner--amber'}`}
+        >
           {loading && <span className="eval-banner__spinner" />}
           <p className="eval-banner__text">{result.headline_summary}</p>
+          <div className="no-print" style={{ display: 'flex', gap: '0.4rem', flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => exportEvaluationCsv(result)}
+            >
+              <Download size={13} aria-hidden="true" /> CSV
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => exportEvaluationJson(result)}
+            >
+              <Download size={13} aria-hidden="true" /> JSON
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={printDecisionBrief}>
+              <Printer size={13} aria-hidden="true" /> Print
+            </button>
+          </div>
         </div>
       )}
       {!result && !loading && (
         <div className="eval-banner eval-banner--idle">
-          <p className="eval-banner__text">Fill in the form below to run a Spot vs. CVC financial evaluation.</p>
+          <p className="eval-banner__text">
+            Fill in the form below to run a Spot vs. CVC financial evaluation.
+          </p>
         </div>
       )}
       {loading && !result && (
@@ -157,20 +191,22 @@ export default function Evaluate() {
         </div>
       )}
       {error && (
-        <div className="eval-banner eval-banner--error">
-          <p className="eval-banner__text">⚠ {error}</p>
+        <div className="eval-banner eval-banner--error" role="alert">
+          <AlertTriangle size={14} aria-hidden="true" />
+          <p className="eval-banner__text">{error}</p>
         </div>
       )}
 
       <div className="eval-body">
-
         {/* ── Left: Input Form ────────────────────────────────────────────── */}
         <div className="eval-form card">
           <p className="card-title">Cargo Details</p>
 
           {/* Cargo Tonnage */}
           <div className="eval-field">
-            <label className="eval-label" htmlFor="cargo-input">Cargo Tonnage (MT)</label>
+            <label className="eval-label" htmlFor="cargo-input">
+              Cargo Tonnage (MT)
+            </label>
             <input
               id="cargo-input"
               type="number"
@@ -179,46 +215,56 @@ export default function Evaluate() {
               max={500000}
               step={1000}
               value={cargoTonnage}
-              onChange={e => setCargoTonnage(Number(e.target.value))}
+              onChange={(e) => setCargoTonnage(Number(e.target.value))}
             />
             {cargoError && <span className="eval-error">{cargoError}</span>}
           </div>
 
           {/* Origin Port */}
           <div className="eval-field">
-            <label className="eval-label" htmlFor="origin-select">Origin Port (Loading)</label>
+            <label className="eval-label" htmlFor="origin-select">
+              Origin Port (Loading)
+            </label>
             <select
               id="origin-select"
               className="eval-select"
               value={originCode}
-              onChange={e => setOriginCode(e.target.value)}
+              onChange={(e) => setOriginCode(e.target.value)}
               disabled={portsLoading}
             >
-              {portsLoading
-                ? <option>Loading ports…</option>
-                : originOptions.map(p => (
-                    <option key={p.code} value={p.code}>{p.name} ({p.country})</option>
-                  ))
-              }
+              {portsLoading ? (
+                <option>Loading ports…</option>
+              ) : (
+                originOptions.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.name} ({p.country})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
           {/* Destination Port */}
           <div className="eval-field">
-            <label className="eval-label" htmlFor="dest-select">Destination Port (Discharge)</label>
+            <label className="eval-label" htmlFor="dest-select">
+              Destination Port (Discharge)
+            </label>
             <select
               id="dest-select"
               className="eval-select"
               value={destCode}
-              onChange={e => setDestCode(e.target.value)}
+              onChange={(e) => setDestCode(e.target.value)}
               disabled={portsLoading}
             >
-              {portsLoading
-                ? <option>Loading ports…</option>
-                : destOptions.map(p => (
-                    <option key={p.code} value={p.code}>{p.name} ({p.country})</option>
-                  ))
-              }
+              {portsLoading ? (
+                <option>Loading ports…</option>
+              ) : (
+                destOptions.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.name} ({p.country})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -226,7 +272,7 @@ export default function Evaluate() {
           <div className="eval-field">
             <label className="eval-label">Vessel Class</label>
             <div className="eval-vessel-btns">
-              {VESSEL_CODES.map(code => (
+              {VESSEL_CODES.map((code) => (
                 <button
                   key={code}
                   className={`eval-vessel-btn ${vesselCode === code ? 'eval-vessel-btn--active' : ''}`}
@@ -242,7 +288,7 @@ export default function Evaluate() {
           <div className="eval-field">
             <label className="eval-label">Time Horizon</label>
             <div className="eval-horizon-btns">
-              {HORIZONS.map(h => (
+              {HORIZONS.map((h) => (
                 <button
                   key={h.months}
                   className={`eval-horizon-btn ${horizonMonths === h.months ? 'eval-horizon-btn--active' : ''}`}
@@ -260,7 +306,9 @@ export default function Evaluate() {
           {/* CVC Discount Slider */}
           <div className="eval-field">
             <div className="eval-slider-header">
-              <label className="eval-label" htmlFor="cvc-slider">CVC Negotiated Discount</label>
+              <label className="eval-label" htmlFor="cvc-slider">
+                CVC Negotiated Discount
+              </label>
               <span className="eval-slider-val mono">{cvcDiscount.toFixed(1)}%</span>
             </div>
             <input
@@ -271,11 +319,13 @@ export default function Evaluate() {
               max={15}
               step={0.1}
               value={cvcDiscount}
-              onChange={e => setCvcDiscount(Number(e.target.value))}
+              onChange={(e) => setCvcDiscount(Number(e.target.value))}
             />
             <div className="eval-slider-range">
               <span>0%</span>
-              <span>{cvcDiscount < 5 ? 'Weak' : cvcDiscount > 10 ? 'Strong discount' : 'Typical'}</span>
+              <span>
+                {cvcDiscount < 5 ? 'Weak' : cvcDiscount > 10 ? 'Strong discount' : 'Typical'}
+              </span>
               <span>15%</span>
             </div>
           </div>
@@ -283,7 +333,6 @@ export default function Evaluate() {
 
         {/* ── Right: Summary Panel + Chart ────────────────────────────────── */}
         <div className="eval-right">
-
           {/* Summary Panel */}
           <div className="eval-summary card">
             <p className="card-title">Financial Summary</p>
@@ -291,7 +340,11 @@ export default function Evaluate() {
               <div className="eval-summary-grid">
                 <div className="eval-kv">
                   <span>CVC/Spot Savings</span>
-                  <b style={{ color: result.is_cvc_favorable ? 'var(--sig-green)' : 'var(--sig-amber)' }}>
+                  <b
+                    style={{
+                      color: result.is_cvc_favorable ? 'var(--sig-green)' : 'var(--sig-amber)',
+                    }}
+                  >
                     {result.is_cvc_favorable ? '+' : '-'}₹{result.base_case_delta_cr.toFixed(1)} Cr
                   </b>
                 </div>
@@ -316,8 +369,8 @@ export default function Evaluate() {
                 <div className="eval-kv">
                   <span>Spot Total (80% confidence)</span>
                   <b className="mono">
-                    ${(result.p10_spot_total_usd / 1_000_000).toFixed(2)}M –
-                    ${(result.p90_spot_total_usd / 1_000_000).toFixed(2)}M
+                    ${(result.p10_spot_total_usd / 1_000_000).toFixed(2)}M – $
+                    {(result.p90_spot_total_usd / 1_000_000).toFixed(2)}M
                   </b>
                 </div>
                 <div className="eval-kv">
@@ -332,7 +385,12 @@ export default function Evaluate() {
                   <>
                     <div className="eval-divider" />
                     <div className="eval-lighterage-warn">
-                      ⚠ {result.lighterage_plan.warning_message || '[LIGHTERAGE_REQUIRED]'}
+                      <AlertTriangle
+                        size={13}
+                        aria-hidden="true"
+                        style={{ verticalAlign: 'text-bottom', marginRight: '0.35rem' }}
+                      />
+                      {result.lighterage_plan.warning_message || 'Lighterage required'}
                     </div>
                   </>
                 )}
@@ -344,23 +402,28 @@ export default function Evaluate() {
 
           {/* Confidence Band Chart */}
           <div className="eval-chart card">
-            <p className="card-title">
-              Freight Rate Forecast — p10 / p50 / p90 Confidence Band
-            </p>
+            <p className="card-title">Freight Rate Forecast — p10 / p50 / p90 Confidence Band</p>
             {chartData.length > 0 ? (
               <div className="eval-chart-wrap">
                 <ResponsiveContainer width="100%" height={260}>
-                  <ComposedChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
+                  <ComposedChart
+                    data={chartData}
+                    margin={{ top: 10, right: 20, left: 0, bottom: 10 }}
+                  >
                     <defs>
                       <linearGradient id="bandGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%"  stopColor="#3b82f6" stopOpacity={0.18} />
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.18} />
                         <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.03} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 6" stroke="rgba(255,255,255,0.04)" vertical={false} />
+                    <CartesianGrid
+                      strokeDasharray="3 6"
+                      stroke="rgba(255,255,255,0.04)"
+                      vertical={false}
+                    />
                     <XAxis
                       dataKey="voyage"
-                      tickFormatter={v => `V${v}`}
+                      tickFormatter={(v) => `V${v}`}
                       tick={{ fill: 'var(--chalk-faint)', fontSize: 11 }}
                       tickLine={false}
                       axisLine={{ stroke: 'rgba(255,255,255,0.06)' }}
@@ -369,7 +432,7 @@ export default function Evaluate() {
                       tick={{ fill: 'var(--chalk-faint)', fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
-                      tickFormatter={v => `$${v}`}
+                      tickFormatter={(v) => `$${v}`}
                       domain={['auto', 'auto']}
                       width={52}
                     />
@@ -436,7 +499,7 @@ export default function Evaluate() {
 
                     <Legend
                       wrapperStyle={{ fontSize: 11, color: 'var(--chalk-dim)', paddingTop: 6 }}
-                      formatter={v => <span style={{ color: 'var(--chalk-dim)' }}>{v}</span>}
+                      formatter={(v) => <span style={{ color: 'var(--chalk-dim)' }}>{v}</span>}
                     />
                   </ComposedChart>
                 </ResponsiveContainer>
@@ -445,7 +508,6 @@ export default function Evaluate() {
               <p className="eval-placeholder">Chart appears after evaluation.</p>
             )}
           </div>
-
         </div>
       </div>
 
@@ -468,7 +530,7 @@ export default function Evaluate() {
                 </tr>
               </thead>
               <tbody>
-                {result.voyages.map(v => (
+                {result.voyages.map((v) => (
                   <tr key={v.voyage_number}>
                     <td>{v.voyage_number}</td>
                     <td className="mono">${v.spot_freight_rate.toFixed(2)}/T</td>
@@ -477,12 +539,18 @@ export default function Evaluate() {
                     <td className="mono">${(v.cvc_voyage_total / 1000).toFixed(0)}K</td>
                     <td
                       className="mono"
-                      style={{ color: v.voyage_savings >= 0 ? 'var(--sig-green)' : 'var(--sig-red)' }}
+                      style={{
+                        color: v.voyage_savings >= 0 ? 'var(--sig-green)' : 'var(--sig-red)',
+                      }}
                     >
                       {v.voyage_savings >= 0 ? '+' : ''}${(v.voyage_savings / 1000).toFixed(0)}K
                     </td>
-                    <td className="mono" style={{ color: '#4ade80' }}>${v.p10_spot_rate.toFixed(2)}</td>
-                    <td className="mono" style={{ color: '#f87171' }}>${v.p90_spot_rate.toFixed(2)}</td>
+                    <td className="mono" style={{ color: '#4ade80' }}>
+                      ${v.p10_spot_rate.toFixed(2)}
+                    </td>
+                    <td className="mono" style={{ color: '#f87171' }}>
+                      ${v.p90_spot_rate.toFixed(2)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

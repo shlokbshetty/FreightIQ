@@ -26,11 +26,16 @@ const BALLAST_TPD: Record<VesselClass, number> = {
 
 /** Indicative daily hire, the opportunity cost of a ballast day. */
 const HIRE_USD_PER_DAY: Record<VesselClass, number> = {
-  Handysize: 11_000, Supramax: 14_200, Panamax: 17_400, Capesize: 26_500,
+  Handysize: 11_000,
+  Supramax: 14_200,
+  Panamax: 17_400,
+  Capesize: 26_500,
 };
 
 const OUTCOME_CLS: Record<BerthOutcome, string> = {
-  ACCEPT_ALL_TIDE: 'green', ACCEPT_HIGH_TIDE_ONLY: 'amber', REJECT: 'red',
+  ACCEPT_ALL_TIDE: 'green',
+  ACCEPT_HIGH_TIDE_ONLY: 'amber',
+  REJECT: 'red',
 };
 
 interface SeriesPayload {
@@ -46,37 +51,43 @@ export default function IdlePlanner() {
   const spec = VESSEL_SPECS[vesselClass];
 
   const ports = useApiResource<PortsResponse>(
-    () => apiGet<PortsResponse>('/api/ports'), fallbackPorts(), [],
+    () => apiGet<PortsResponse>('/api/ports'),
+    fallbackPorts(),
+    [],
   );
 
   const bunker = useApiResource<SeriesPayload>(
-    () => apiGet<SeriesPayload>('/api/series?metrics=bunker.vlsfo.singapore&days=30&latest_only=true'),
-    { series: {} }, [],
+    () =>
+      apiGet<SeriesPayload>('/api/series?metrics=bunker.vlsfo.singapore&days=30&latest_only=true'),
+    { series: {} },
+    [],
   );
 
   // Turnaround is the resolver's answer, not a re-implementation of it: one
   // call per discharge port, in parallel.
   const turnarounds = useApiResource<MatchResponse[]>(
-    () => Promise.all(
-      ports.data.discharge_ports.map(p =>
-        apiPost<MatchResponse>('/api/match', {
-          discharge_port_id: p.id, commodity, cargo_tonnes: tonnage,
-        }),
+    () =>
+      Promise.all(
+        ports.data.discharge_ports.map((p) =>
+          apiPost<MatchResponse>('/api/match', {
+            discharge_port_id: p.id,
+            commodity,
+            cargo_tonnes: tonnage,
+          }),
+        ),
       ),
-    ),
     [],
     [ports.data.discharge_ports.length, commodity, tonnage],
   );
 
-  const bunkerPrice =
-    bunker.data.series['bunker.vlsfo.singapore']?.points.at(-1)?.value ?? 620;
+  const bunkerPrice = bunker.data.series['bunker.vlsfo.singapore']?.points.at(-1)?.value ?? 620;
 
   // ── Turnaround per port for the chosen class ──────────────────────────────
   const tatRows = useMemo(() => {
     return turnarounds.data
-      .map(m => {
-        const v = m.recommendations.find(r => r.vessel_class === vesselClass);
-        const port = ports.data.discharge_ports.find(p => p.id === m.discharge_port_id);
+      .map((m) => {
+        const v = m.recommendations.find((r) => r.vessel_class === vesselClass);
+        const port = ports.data.discharge_ports.find((p) => p.id === m.discharge_port_id);
         if (!v) return null;
         return {
           portId: m.discharge_port_id,
@@ -100,14 +111,14 @@ export default function IdlePlanner() {
 
   // ── Ballast options from the origin discharge port ────────────────────────
   const ballastRows = useMemo(() => {
-    const origin = ports.data.discharge_ports.find(p => p.id === originId);
+    const origin = ports.data.discharge_ports.find((p) => p.id === originId);
     if (!origin) return [];
 
     const burn = BALLAST_TPD[vesselClass];
     const hire = HIRE_USD_PER_DAY[vesselClass];
 
     return ports.data.loading_ports
-      .map(lp => {
+      .map((lp) => {
         const nm = sailedNm(origin.lat, origin.lng, lp.lat, lp.lng);
         const days = nm / (spec.speedKts * 24);
         const fuelUsd = days * burn * bunkerPrice;
@@ -138,14 +149,21 @@ export default function IdlePlanner() {
           <p>What the ship costs when she is not earning, and where to send her next.</p>
         </div>
         <div className="idle-controls">
-          {VESSEL_CLASSES.map(c => (
-            <button key={c}
+          {VESSEL_CLASSES.map((c) => (
+            <button
+              key={c}
               className={`forecast-cls-btn ${vesselClass === c ? 'forecast-cls-btn--active' : ''}`}
-              style={vesselClass === c ? {
-                borderColor: VESSEL_SPECS[c].color, color: VESSEL_SPECS[c].color,
-                background: `${VESSEL_SPECS[c].color}18`,
-              } : {}}
-              onClick={() => setVesselClass(c)}>
+              style={
+                vesselClass === c
+                  ? {
+                      borderColor: VESSEL_SPECS[c].color,
+                      color: VESSEL_SPECS[c].color,
+                      background: `${VESSEL_SPECS[c].color}18`,
+                    }
+                  : {}
+              }
+              onClick={() => setVesselClass(c)}
+            >
               {c}
             </button>
           ))}
@@ -162,16 +180,37 @@ export default function IdlePlanner() {
       {/* ── Turnaround predictor ──────────────────────────────────────── */}
       <section className="card idle-tat">
         <div className="idle-section__head">
-          <p className="card-title"><Clock size={12} /> Turnaround by discharge port</p>
+          <p className="card-title">
+            <Clock size={12} /> Turnaround by discharge port
+          </p>
           <div className="idle-inline-controls">
-            <label className="label" htmlFor="idle-commodity">Commodity</label>
-            <select id="idle-commodity" className="select" value={commodity}
-              onChange={e => setCommodity(e.target.value)}>
-              {COMMODITIES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+            <label className="label" htmlFor="idle-commodity">
+              Commodity
+            </label>
+            <select
+              id="idle-commodity"
+              className="select"
+              value={commodity}
+              onChange={(e) => setCommodity(e.target.value)}
+            >
+              {COMMODITIES.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
             </select>
-            <label className="label" htmlFor="idle-tonnes">Parcel</label>
-            <input id="idle-tonnes" className="input mono" type="number" min={10000} step={5000}
-              value={tonnage} onChange={e => setTonnage(Math.max(1000, Number(e.target.value) || 0))} />
+            <label className="label" htmlFor="idle-tonnes">
+              Parcel
+            </label>
+            <input
+              id="idle-tonnes"
+              className="input mono"
+              type="number"
+              min={10000}
+              step={5000}
+              value={tonnage}
+              onChange={(e) => setTonnage(Math.max(1000, Number(e.target.value) || 0))}
+            />
           </div>
         </div>
 
@@ -194,11 +233,13 @@ export default function IdlePlanner() {
                 </tr>
               </thead>
               <tbody>
-                {tatRows.map(r => (
+                {tatRows.map((r) => (
                   <tr key={r.portId} className={r.outcome === 'REJECT' ? 'idle-row--blocked' : ''}>
                     <td className="idle-table__port">{r.portName}</td>
                     <td className="mono idle-muted">{r.berth ?? '—'}</td>
-                    <td className="idle-num mono">{r.waitDays !== null ? `${r.waitDays.toFixed(1)} d` : '—'}</td>
+                    <td className="idle-num mono">
+                      {r.waitDays !== null ? `${r.waitDays.toFixed(1)} d` : '—'}
+                    </td>
                     <td className="idle-num mono">
                       {r.dischargeRate ? `${(r.dischargeRate / 1000).toFixed(0)}k t/d` : '—'}
                     </td>
@@ -209,9 +250,15 @@ export default function IdlePlanner() {
                       {r.turnaround !== null ? `${r.turnaround.toFixed(1)} d` : '—'}
                     </td>
                     <td>
-                      <span className={`idle-badge idle-badge--${OUTCOME_CLS[r.outcome]}`} title={r.reason}>
-                        {r.outcome === 'ACCEPT_ALL_TIDE' ? 'all tide'
-                          : r.outcome === 'ACCEPT_HIGH_TIDE_ONLY' ? 'on tide' : 'blocked'}
+                      <span
+                        className={`idle-badge idle-badge--${OUTCOME_CLS[r.outcome]}`}
+                        title={r.reason}
+                      >
+                        {r.outcome === 'ACCEPT_ALL_TIDE'
+                          ? 'all tide'
+                          : r.outcome === 'ACCEPT_HIGH_TIDE_ONLY'
+                            ? 'on tide'
+                            : 'blocked'}
                       </span>
                     </td>
                   </tr>
@@ -222,22 +269,32 @@ export default function IdlePlanner() {
         )}
 
         <p className="idle-note">
-          Turnaround is berth queue plus cargo time plus any lighterage, for a {vesselClass} carrying{' '}
-          {tonnage.toLocaleString('en-US')} T. A port that discharges fast but queues for a week is
-          not a fast port.
+          Turnaround is berth queue plus cargo time plus any lighterage, for a {vesselClass}{' '}
+          carrying {tonnage.toLocaleString('en-US')} T. A port that discharges fast but queues for a
+          week is not a fast port.
         </p>
       </section>
 
       {/* ── Ballast minimiser ─────────────────────────────────────────── */}
       <section className="card idle-ballast">
         <div className="idle-section__head">
-          <p className="card-title"><Navigation size={12} /> Ballast leg from the last discharge</p>
+          <p className="card-title">
+            <Navigation size={12} /> Ballast leg from the last discharge
+          </p>
           <div className="idle-inline-controls">
-            <label className="label" htmlFor="idle-origin">Finishing at</label>
-            <select id="idle-origin" className="select" value={originId}
-              onChange={e => setOriginId(e.target.value)}>
-              {ports.data.discharge_ports.map(p => (
-                <option key={p.id} value={p.id}>{p.name}</option>
+            <label className="label" htmlFor="idle-origin">
+              Finishing at
+            </label>
+            <select
+              id="idle-origin"
+              className="select"
+              value={originId}
+              onChange={(e) => setOriginId(e.target.value)}
+            >
+              {ports.data.discharge_ports.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
               ))}
             </select>
           </div>
@@ -245,11 +302,12 @@ export default function IdlePlanner() {
 
         {cheapest && dearest && (
           <p className="idle-verdict">
-            Nearest employment is <b>{cheapest.name}</b> at {Math.round(cheapest.nm).toLocaleString('en-US')} nm,{' '}
-            {cheapest.days.toFixed(1)} ballast days costing about{' '}
-            <b>${Math.round(cheapest.totalUsd).toLocaleString('en-US')}</b> in fuel and hire.
-            The furthest, {dearest.name}, costs{' '}
-            <b>${Math.round(dearest.totalUsd - cheapest.totalUsd).toLocaleString('en-US')}</b> more to reach.
+            Nearest employment is <b>{cheapest.name}</b> at{' '}
+            {Math.round(cheapest.nm).toLocaleString('en-US')} nm, {cheapest.days.toFixed(1)} ballast
+            days costing about <b>${Math.round(cheapest.totalUsd).toLocaleString('en-US')}</b> in
+            fuel and hire. The furthest, {dearest.name}, costs{' '}
+            <b>${Math.round(dearest.totalUsd - cheapest.totalUsd).toLocaleString('en-US')}</b> more
+            to reach.
           </p>
         )}
 
@@ -257,28 +315,49 @@ export default function IdlePlanner() {
           {ballastRows.map((r, i) => {
             const share = dearest ? r.totalUsd / dearest.totalUsd : 0;
             return (
-              <div key={r.id} className={`idle-ballast-row ${i === 0 ? 'idle-ballast-row--best' : ''}`}>
+              <div
+                key={r.id}
+                className={`idle-ballast-row ${i === 0 ? 'idle-ballast-row--best' : ''}`}
+              >
                 <span className="idle-ballast__rank">{i + 1}</span>
                 <span className="idle-ballast__name">
                   {r.name}
-                  <em>{r.country} · {r.commodities.join(', ')}</em>
+                  <em>
+                    {r.country} · {r.commodities.join(', ')}
+                  </em>
                 </span>
                 <span className="idle-ballast__track">
-                  <span className="idle-ballast__bar" style={{ width: `${Math.max(3, share * 100)}%` }} />
+                  <span
+                    className="idle-ballast__bar"
+                    style={{ width: `${Math.max(3, share * 100)}%` }}
+                  />
                 </span>
-                <span className="idle-ballast__nm mono">{Math.round(r.nm).toLocaleString('en-US')} nm</span>
+                <span className="idle-ballast__nm mono">
+                  {Math.round(r.nm).toLocaleString('en-US')} nm
+                </span>
                 <span className="idle-ballast__days mono">{r.days.toFixed(1)} d</span>
-                <span className="idle-ballast__cost mono">${Math.round(r.totalUsd).toLocaleString('en-US')}</span>
+                <span className="idle-ballast__cost mono">
+                  ${Math.round(r.totalUsd).toLocaleString('en-US')}
+                </span>
               </div>
             );
           })}
         </div>
 
         <div className="idle-assumptions">
-          <span><Fuel size={11} /> VLSFO ${bunkerPrice.toFixed(0)}/T</span>
-          <span><Ship size={11} /> {BALLAST_TPD[vesselClass].toFixed(1)} T/day ballast burn</span>
-          <span><Clock size={11} /> ${(HIRE_USD_PER_DAY[vesselClass] / 1000).toFixed(1)}k/day hire opportunity</span>
-          <span><Navigation size={11} /> {spec.speedKts} kts at sea</span>
+          <span>
+            <Fuel size={11} /> VLSFO ${bunkerPrice.toFixed(0)}/T
+          </span>
+          <span>
+            <Ship size={11} /> {BALLAST_TPD[vesselClass].toFixed(1)} T/day ballast burn
+          </span>
+          <span>
+            <Clock size={11} /> ${(HIRE_USD_PER_DAY[vesselClass] / 1000).toFixed(1)}k/day hire
+            opportunity
+          </span>
+          <span>
+            <Navigation size={11} /> {spec.speedKts} kts at sea
+          </span>
         </div>
 
         <p className="idle-note">

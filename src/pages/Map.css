@@ -92,7 +92,7 @@
   gap: 0.45rem;
   margin-bottom: 0.6rem;
   padding-bottom: 0.5rem;
-  border-bottom: 1px solid rgba(255,255,255,0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .map-popup__header strong {
@@ -147,12 +147,15 @@
   margin-top: 0.5rem;
   font-size: 0.68rem;
   color: #f59e0b;
-  background: rgba(245,158,11,0.12);
+  background: rgba(245, 158, 11, 0.12);
   border-radius: 0.25rem;
   padding: 0.25rem 0.45rem;
 }
 
-.btn--sm { padding: 0.3rem 0.65rem; font-size: 0.72rem; }
+.btn--sm {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.72rem;
+}
 
 /* ── Map select dropdown ────────────────── */
 .map-select {
@@ -174,8 +177,8 @@
 
 /* ── Distance label on sea lane ─────────── */
 .map-dist-label {
-  background: rgba(15,23,42,0.92);
-  border: 1px solid rgba(56,189,248,0.4);
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.4);
   border-radius: 0.25rem;
   color: #38bdf8;
   font-size: 0.68rem;
@@ -183,7 +186,7 @@
   padding: 0.18rem 0.45rem;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 /* ── Evaluation result strip on map ─────── */
@@ -201,28 +204,28 @@
 }
 
 .map-eval-strip--green {
-  background: rgba(34,197,94,0.08);
-  border-bottom: 1px solid rgba(34,197,94,0.25);
+  background: rgba(34, 197, 94, 0.08);
+  border-bottom: 1px solid rgba(34, 197, 94, 0.25);
 }
 
 .map-eval-strip--amber {
-  background: rgba(245,158,11,0.08);
-  border-bottom: 1px solid rgba(245,158,11,0.25);
+  background: rgba(245, 158, 11, 0.08);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.25);
 }
 
 .map-lighterage-badge {
   font-size: 0.68rem;
   font-weight: 700;
   color: #f97316;
-  background: rgba(249,115,22,0.15);
-  border: 1px solid rgba(249,115,22,0.3);
+  background: rgba(249, 115, 22, 0.15);
+  border: 1px solid rgba(249, 115, 22, 0.3);
   border-radius: 0.25rem;
   padding: 0.15rem 0.5rem;
   white-space: nowrap;
 }
 
 .vessel-animated-icon {
-  filter: drop-shadow(0 0 8px rgba(56,189,248,0.75));
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.75));
   transition: transform 0.1s linear;
 }
 
@@ -230,7 +233,10 @@
    Berth status colour code
    ═══════════════════════════════════════════════════════ */
 
-.map-vessel-codes { display: inline-flex; gap: 0.25rem; }
+.map-vessel-codes {
+  display: inline-flex;
+  gap: 0.25rem;
+}
 
 .map-vessel-code {
   background: transparent;
@@ -243,9 +249,15 @@
   padding: 0.28rem 0.5rem;
   cursor: pointer;
   white-space: nowrap;
-  transition: background var(--transition), color var(--transition), border-color var(--transition);
+  transition:
+    background var(--transition),
+    color var(--transition),
+    border-color var(--transition);
 }
-.map-vessel-code:hover { background: var(--deck); color: var(--chalk); }
+.map-vessel-code:hover {
+  background: var(--deck);
+  color: var(--chalk);
+}
 .map-vessel-code--active {
   background: var(--copper-dim);
   border-color: var(--copper-rule);
@@ -260,7 +272,10 @@
   white-space: nowrap;
 }
 
-.map-legend__item b { color: var(--chalk); margin-left: 0.2rem; }
+.map-legend__item b {
+  color: var(--chalk);
+  margin-left: 0.2rem;
+}
 
 .map-legend__square {
   display: inline-block;

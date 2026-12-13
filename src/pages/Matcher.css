@@ -22,8 +22,15 @@
   flex-shrink: 0;
 }
 
-.matcher-panel__header h3 { font-size: 0.88rem; font-weight: 600; }
-.matcher-panel__header p  { font-size: 0.7rem; color: var(--chalk-faint); margin-top: 0.15rem; }
+.matcher-panel__header h3 {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.matcher-panel__header p {
+  font-size: 0.7rem;
+  color: var(--chalk-faint);
+  margin-top: 0.15rem;
+}
 
 /* ── Form ─────────────────────────────── */
 .matcher-form {
@@ -34,8 +41,16 @@
   flex: 1;
 }
 
-.matcher-field { display: flex; flex-direction: column; gap: 0.25rem; }
-.matcher-field__hint { font-size: 0.62rem; color: var(--chalk-faint); font-family: var(--font-mono); }
+.matcher-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.matcher-field__hint {
+  font-size: 0.62rem;
+  color: var(--chalk-faint);
+  font-family: var(--font-mono);
+}
 
 /* Port info card */
 .matcher-port-info {
@@ -56,7 +71,10 @@
   font-size: 0.72rem;
 }
 
-.matcher-port-info__name { font-weight: 600; color: var(--chalk); }
+.matcher-port-info__name {
+  font-weight: 600;
+  color: var(--chalk);
+}
 
 .matcher-port-info__stats {
   display: flex;
@@ -78,7 +96,12 @@
   line-height: 1.4;
 }
 
-.matcher-search-btn { width: 100%; justify-content: center; padding: 0.55rem; margin-top: 0.15rem; }
+.matcher-search-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 0.55rem;
+  margin-top: 0.15rem;
+}
 
 /* ── Results panel ──────────────────────── */
 .matcher-results {
@@ -101,8 +124,15 @@
   text-align: center;
 }
 
-.matcher-results__empty-icon { font-size: 2.5rem; opacity: 0.3; }
-.matcher-results__empty p { font-size: 0.82rem; max-width: 240px; line-height: 1.5; }
+.matcher-results__empty-icon {
+  font-size: 2.5rem;
+  opacity: 0.3;
+}
+.matcher-results__empty p {
+  font-size: 0.82rem;
+  max-width: 240px;
+  line-height: 1.5;
+}
 
 .matcher-results__header {
   display: flex;
@@ -112,15 +142,22 @@
   flex-shrink: 0;
 }
 
-.matcher-results__header h3 { font-size: 0.88rem; font-weight: 600; }
-.matcher-results__header p  { font-size: 0.68rem; color: var(--chalk-faint); margin-top: 0.15rem; }
+.matcher-results__header h3 {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.matcher-results__header p {
+  font-size: 0.68rem;
+  color: var(--chalk-faint);
+  margin-top: 0.15rem;
+}
 
 .matcher-results__count {
   font-size: 0.68rem;
   font-weight: 600;
   color: var(--sig-green);
   background: var(--sig-green-dim);
-  border: 1px solid rgba(61,220,132,0.2);
+  border: 1px solid rgba(61, 220, 132, 0.2);
   padding: 0.2rem 0.55rem;
   border-radius: var(--radius-sm);
   white-space: nowrap;
@@ -129,7 +166,11 @@
 }
 
 /* ── Vessel cards ────────────────────────── */
-.matcher-cards { display: flex; flex-direction: column; gap: 0.5rem; }
+.matcher-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
 
 .matcher-card {
   position: relative;
@@ -140,8 +181,12 @@
   transition: border-color var(--transition);
 }
 
-.matcher-card:not(.matcher-card--blocked):hover { border-color: var(--rule-strong); }
-.matcher-card--blocked { opacity: 0.45; }
+.matcher-card:not(.matcher-card--blocked):hover {
+  border-color: var(--rule-strong);
+}
+.matcher-card--blocked {
+  opacity: 0.45;
+}
 
 .matcher-card__rank {
   position: absolute;
@@ -164,9 +209,21 @@
   padding-top: 0.2rem;
 }
 
-.matcher-card__cls-row { display: flex; align-items: baseline; gap: 0.5rem; }
-.matcher-card__cls { font-size: 0.95rem; font-weight: 700; font-family: var(--font-ui); }
-.matcher-card__dwt { font-size: 0.62rem; color: var(--chalk-faint); font-family: var(--font-mono); }
+.matcher-card__cls-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.matcher-card__cls {
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-family: var(--font-ui);
+}
+.matcher-card__dwt {
+  font-size: 0.62rem;
+  color: var(--chalk-faint);
+  font-family: var(--font-mono);
+}
 
 /* Verdict badge */
 .matcher-verdict {
@@ -180,13 +237,31 @@
   font-family: var(--font-mono);
 }
 
-.verdict--green { background: var(--sig-green-dim); color: var(--sig-green); border: 1px solid rgba(61,220,132,0.2); }
-.verdict--amber { background: var(--sig-amber-dim); color: var(--sig-amber); border: 1px solid rgba(240,165,0,0.2); }
-.verdict--red   { background: var(--sig-red-dim);   color: var(--sig-red);   border: 1px solid rgba(224,92,92,0.2); }
+.verdict--green {
+  background: var(--sig-green-dim);
+  color: var(--sig-green);
+  border: 1px solid rgba(61, 220, 132, 0.2);
+}
+.verdict--amber {
+  background: var(--sig-amber-dim);
+  color: var(--sig-amber);
+  border: 1px solid rgba(240, 165, 0, 0.2);
+}
+.verdict--red {
+  background: var(--sig-red-dim);
+  color: var(--sig-red);
+  border: 1px solid rgba(224, 92, 92, 0.2);
+}
 
-.verdict-icon--green { color: var(--sig-green); }
-.verdict-icon--amber { color: var(--sig-amber); }
-.verdict-icon--red   { color: var(--sig-red);   }
+.verdict-icon--green {
+  color: var(--sig-green);
+}
+.verdict-icon--amber {
+  color: var(--sig-amber);
+}
+.verdict-icon--red {
+  color: var(--sig-red);
+}
 
 .matcher-card__reason {
   font-size: 0.75rem;
@@ -224,7 +299,11 @@
   border: 1px solid var(--rule);
 }
 
-.matcher-card__spec { display: flex; flex-direction: column; gap: 2px; }
+.matcher-card__spec {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 
 .matcher-card__spec span {
   font-size: 0.58rem;
@@ -249,11 +328,20 @@
    Berth-level results
    ═══════════════════════════════════════════════════════ */
 
-.matcher-notice { padding-bottom: 0.6rem; }
+.matcher-notice {
+  padding-bottom: 0.6rem;
+}
 
-.matcher-card--green { border-left: 3px solid var(--sig-green); }
-.matcher-card--amber { border-left: 3px solid var(--sig-amber); }
-.matcher-card--red   { border-left: 3px solid var(--sig-red); opacity: 0.85; }
+.matcher-card--green {
+  border-left: 3px solid var(--sig-green);
+}
+.matcher-card--amber {
+  border-left: 3px solid var(--sig-amber);
+}
+.matcher-card--red {
+  border-left: 3px solid var(--sig-red);
+  opacity: 0.85;
+}
 
 .matcher-verdict {
   display: inline-flex;
@@ -266,9 +354,21 @@
   white-space: nowrap;
   margin-left: auto;
 }
-.matcher-verdict--green { background: var(--sig-green-dim); color: var(--sig-green); border: 1px solid rgba(61,220,132,0.25); }
-.matcher-verdict--amber { background: var(--sig-amber-dim); color: var(--sig-amber); border: 1px solid rgba(240,165,0,0.25); }
-.matcher-verdict--red   { background: var(--sig-red-dim);   color: var(--sig-red);   border: 1px solid rgba(224,92,92,0.25); }
+.matcher-verdict--green {
+  background: var(--sig-green-dim);
+  color: var(--sig-green);
+  border: 1px solid rgba(61, 220, 132, 0.25);
+}
+.matcher-verdict--amber {
+  background: var(--sig-amber-dim);
+  color: var(--sig-amber);
+  border: 1px solid rgba(240, 165, 0, 0.25);
+}
+.matcher-verdict--red {
+  background: var(--sig-red-dim);
+  color: var(--sig-red);
+  border: 1px solid rgba(224, 92, 92, 0.25);
+}
 
 /* ── Assigned berth ─────────────────────────────────── */
 .matcher-berth {
@@ -286,16 +386,31 @@
   gap: 0.75rem;
   margin-bottom: 0.5rem;
 }
-.matcher-berth__head b { font-size: 0.78rem; color: var(--chalk); font-weight: 600; }
-.matcher-berth__head span { font-size: 0.62rem; color: var(--chalk-faint); }
+.matcher-berth__head b {
+  font-size: 0.78rem;
+  color: var(--chalk);
+  font-weight: 600;
+}
+.matcher-berth__head span {
+  font-size: 0.62rem;
+  color: var(--chalk-faint);
+}
 
 .matcher-berth__grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.5rem 0.75rem;
 }
-.matcher-berth__grid > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.matcher-berth__grid span { font-size: 0.58rem; color: var(--chalk-faint); }
+.matcher-berth__grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.matcher-berth__grid span {
+  font-size: 0.58rem;
+  color: var(--chalk-faint);
+}
 .matcher-berth__grid b {
   font-size: 0.72rem;
   font-weight: 600;
@@ -314,7 +429,9 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.matcher-berth__src:hover { color: var(--chalk); }
+.matcher-berth__src:hover {
+  color: var(--chalk);
+}
 
 /* ── Lighterage ─────────────────────────────────────── */
 .matcher-lighterage {
@@ -324,13 +441,23 @@
   margin-top: 0.6rem;
   padding: 0.55rem 0.75rem;
   background: var(--sig-blue-dim);
-  border: 1px solid rgba(91,156,246,0.22);
+  border: 1px solid rgba(91, 156, 246, 0.22);
   border-radius: var(--radius);
   color: var(--sig-blue);
 }
-.matcher-lighterage svg { flex-shrink: 0; margin-top: 2px; }
-.matcher-lighterage p { font-size: 0.72rem; line-height: 1.5; }
-.matcher-lighterage__nums { font-size: 0.64rem; margin-top: 0.3rem; opacity: 0.85; }
+.matcher-lighterage svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.matcher-lighterage p {
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+.matcher-lighterage__nums {
+  font-size: 0.64rem;
+  margin-top: 0.3rem;
+  opacity: 0.85;
+}
 
 /* ── Considered berths ──────────────────────────────── */
 .matcher-expand {
@@ -347,9 +474,15 @@
   cursor: pointer;
   transition: color var(--transition);
 }
-.matcher-expand:hover { color: var(--chalk-dim); }
-.matcher-expand svg { transition: transform var(--transition); }
-.matcher-expand__caret--open { transform: rotate(90deg); }
+.matcher-expand:hover {
+  color: var(--chalk-dim);
+}
+.matcher-expand svg {
+  transition: transform var(--transition);
+}
+.matcher-expand__caret--open {
+  transform: rotate(90deg);
+}
 
 .matcher-considered {
   margin-top: 0.45rem;
@@ -365,12 +498,25 @@
   font-size: 0.66rem;
   border-bottom: 1px solid var(--rule);
 }
-.matcher-considered__row:last-child { border-bottom: none; }
-.matcher-considered__id { color: var(--chalk-dim); }
-.matcher-considered__reason { color: var(--chalk-faint); line-height: 1.45; }
-.matcher-considered__row--green .matcher-considered__id { color: var(--sig-green); }
-.matcher-considered__row--amber .matcher-considered__id { color: var(--sig-amber); }
-.matcher-considered__row--red   .matcher-considered__id { color: var(--chalk-faint); }
+.matcher-considered__row:last-child {
+  border-bottom: none;
+}
+.matcher-considered__id {
+  color: var(--chalk-dim);
+}
+.matcher-considered__reason {
+  color: var(--chalk-faint);
+  line-height: 1.45;
+}
+.matcher-considered__row--green .matcher-considered__id {
+  color: var(--sig-green);
+}
+.matcher-considered__row--amber .matcher-considered__id {
+  color: var(--sig-amber);
+}
+.matcher-considered__row--red .matcher-considered__id {
+  color: var(--chalk-faint);
+}
 
 .matcher-provenance {
   margin-top: 0.75rem;
@@ -382,6 +528,11 @@
 }
 
 @media (max-width: 700px) {
-  .matcher-berth__grid { grid-template-columns: repeat(2, 1fr); }
-  .matcher-considered__row { grid-template-columns: 1fr; gap: 0.15rem; }
+  .matcher-berth__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .matcher-considered__row {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
 }

@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertCircle, Anchor, CheckCircle, ChevronRight, Ship, XCircle,
+  AlertCircle,
+  Anchor,
+  CheckCircle,
+  ChevronRight,
+  Download,
+  Printer,
+  Ship,
+  XCircle,
 } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { useApiResource } from '../hooks/useApiResource';
+import { exportMatcherCsv, exportMatcherJson, printDecisionBrief } from '../lib/exportReport';
 import { fallbackMatch, fallbackPorts } from '../lib/fallbacks';
 import type { BerthOutcome, MatchResponse, PortsResponse, VesselVerdict } from '../lib/apiTypes';
 import DataOriginNotice from '../components/common/DataOriginNotice';
@@ -39,22 +47,24 @@ export default function Matcher() {
   );
 
   const match = useApiResource<MatchResponse>(
-    () => apiPost<MatchResponse>('/api/match', {
-      discharge_port_id: dischargeId,
-      commodity,
-      cargo_tonnes: tonnage,
-    }),
+    () =>
+      apiPost<MatchResponse>('/api/match', {
+        discharge_port_id: dischargeId,
+        commodity,
+        cargo_tonnes: tonnage,
+      }),
     fallbackMatch(dischargeId, tonnage, commodity),
     [dischargeId, commodity, tonnage],
   );
 
   const port = useMemo(
-    () => ports.data.discharge_ports.find(p => p.id === dischargeId) ?? ports.data.discharge_ports[0],
+    () =>
+      ports.data.discharge_ports.find((p) => p.id === dischargeId) ?? ports.data.discharge_ports[0],
     [ports.data, dischargeId],
   );
 
   const res = match.data;
-  const workable = res.recommendations.filter(r => r.outcome !== 'REJECT').length;
+  const workable = res.recommendations.filter((r) => r.outcome !== 'REJECT').length;
 
   return (
     <div className="matcher-page">
@@ -67,23 +77,47 @@ export default function Matcher() {
 
         <div className="matcher-form">
           <div className="matcher-field">
-            <label className="label" htmlFor="input-tonnage">Cargo Tonnage (MT)</label>
+            <label className="label" htmlFor="input-tonnage">
+              Cargo Tonnage (MT)
+            </label>
             <input
-              id="input-tonnage" type="number" className="input"
-              value={tonnage} min={10000} max={250000} step={5000}
-              onChange={e => setTonnage(Math.max(1000, Number(e.target.value) || 0))}
+              id="input-tonnage"
+              type="number"
+              className="input"
+              value={tonnage}
+              min={10000}
+              max={250000}
+              step={5000}
+              onChange={(e) => setTonnage(Math.max(1000, Number(e.target.value) || 0))}
             />
             <span className="matcher-field__hint">
               {tonnage.toLocaleString('en-US')} MT — typical{' '}
-              {tonnage < 45000 ? 'Handysize' : tonnage < 65000 ? 'Supramax' : tonnage < 85000 ? 'Panamax' : 'Capesize'} parcel
+              {tonnage < 45000
+                ? 'Handysize'
+                : tonnage < 65000
+                  ? 'Supramax'
+                  : tonnage < 85000
+                    ? 'Panamax'
+                    : 'Capesize'}{' '}
+              parcel
             </span>
           </div>
 
           <div className="matcher-field">
-            <label className="label" htmlFor="input-commodity">Commodity</label>
-            <select id="input-commodity" className="select" value={commodity}
-              onChange={e => setCommodity(e.target.value)}>
-              {COMMODITIES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+            <label className="label" htmlFor="input-commodity">
+              Commodity
+            </label>
+            <select
+              id="input-commodity"
+              className="select"
+              value={commodity}
+              onChange={(e) => setCommodity(e.target.value)}
+            >
+              {COMMODITIES.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
             </select>
             <span className="matcher-field__hint">
               Berths are equipped for specific cargoes; this decides which are eligible at all.
@@ -91,11 +125,19 @@ export default function Matcher() {
           </div>
 
           <div className="matcher-field">
-            <label className="label" htmlFor="input-discharge">Discharge Port</label>
-            <select id="input-discharge" className="select" value={dischargeId}
-              onChange={e => setDischargeId(e.target.value)}>
-              {ports.data.discharge_ports.map(p => (
-                <option key={p.id} value={p.id}>{p.name}</option>
+            <label className="label" htmlFor="input-discharge">
+              Discharge Port
+            </label>
+            <select
+              id="input-discharge"
+              className="select"
+              value={dischargeId}
+              onChange={(e) => setDischargeId(e.target.value)}
+            >
+              {ports.data.discharge_ports.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
               ))}
             </select>
           </div>
@@ -112,18 +154,29 @@ export default function Matcher() {
               </div>
               <div className="matcher-port-info__row">
                 <span>Deepest all tide</span>
-                <b className="mono">{port.deepest_berth_m ? `${port.deepest_berth_m.toFixed(1)} m` : '—'}</b>
+                <b className="mono">
+                  {port.deepest_berth_m ? `${port.deepest_berth_m.toFixed(1)} m` : '—'}
+                </b>
               </div>
               <div className="matcher-port-info__row">
                 <span>Deepest on tide</span>
-                <b className="mono">{port.deepest_on_tide_m ? `${port.deepest_on_tide_m.toFixed(1)} m` : '—'}</b>
+                <b className="mono">
+                  {port.deepest_on_tide_m ? `${port.deepest_on_tide_m.toFixed(1)} m` : '—'}
+                </b>
               </div>
               <div className="matcher-port-info__row">
                 <span>Berth queue</span>
-                <b className="mono" style={{
-                  color: (port.live.wait_days ?? 0) >= 5 ? 'var(--sig-red)'
-                    : (port.live.wait_days ?? 0) >= 3 ? 'var(--sig-amber)' : 'var(--sig-green)',
-                }}>
+                <b
+                  className="mono"
+                  style={{
+                    color:
+                      (port.live.wait_days ?? 0) >= 5
+                        ? 'var(--sig-red)'
+                        : (port.live.wait_days ?? 0) >= 3
+                          ? 'var(--sig-amber)'
+                          : 'var(--sig-green)',
+                  }}
+                >
                   {port.live.wait_days !== null ? `${port.live.wait_days.toFixed(1)} d` : '—'}
                 </b>
               </div>
@@ -137,7 +190,7 @@ export default function Matcher() {
             {port.notes && <p className="matcher-port-info__note">{port.notes}</p>}
             {port.lighterage_nodes.length > 0 && (
               <p className="matcher-port-info__note">
-                Lighterage available at {port.lighterage_nodes.map(n => n.node_name).join(', ')}.
+                Lighterage available at {port.lighterage_nodes.map((n) => n.node_name).join(', ')}.
               </p>
             )}
           </div>
@@ -146,11 +199,33 @@ export default function Matcher() {
 
       {/* ── Results ────────────────────────────── */}
       <section className="matcher-results">
-        <div className="matcher-results__header">
+        <div
+          className="matcher-results__header"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+            flexWrap: 'wrap',
+          }}
+        >
           <h3>
             <Ship size={14} /> Berth resolution
-            <span className="matcher-results__count">{workable} of {res.recommendations.length} workable</span>
+            <span className="matcher-results__count">
+              {workable} of {res.recommendations.length} workable
+            </span>
           </h3>
+          <div className="no-print" style={{ display: 'flex', gap: '0.4rem' }}>
+            <button type="button" className="btn btn-ghost" onClick={() => exportMatcherCsv(res)}>
+              <Download size={13} aria-hidden="true" /> CSV
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => exportMatcherJson(res)}>
+              <Download size={13} aria-hidden="true" /> JSON
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={printDecisionBrief}>
+              <Printer size={13} aria-hidden="true" /> Print
+            </button>
+          </div>
         </div>
 
         <div className="matcher-notice">
@@ -177,7 +252,8 @@ export default function Matcher() {
         {res.provenance.caveat && (
           <p className="matcher-provenance">
             {res.provenance.caveat}
-            {res.provenance.source_dates.length > 0 && ` Compiled ${res.provenance.source_dates.join(', ')}.`}
+            {res.provenance.source_dates.length > 0 &&
+              ` Compiled ${res.provenance.source_dates.join(', ')}.`}
           </p>
         )}
       </section>
@@ -187,8 +263,16 @@ export default function Matcher() {
 
 // ─── One vessel class ─────────────────────────────────────────────────────────
 
-function VerdictCard({ verdict, rank, expanded, onToggle }: {
-  verdict: VesselVerdict; rank: number; expanded: boolean; onToggle: () => void;
+function VerdictCard({
+  verdict,
+  rank,
+  expanded,
+  onToggle,
+}: {
+  verdict: VesselVerdict;
+  rank: number;
+  expanded: boolean;
+  onToggle: () => void;
 }) {
   const ui = OUTCOME_UI[verdict.outcome];
   const Icon = ui.icon;
@@ -200,7 +284,10 @@ function VerdictCard({ verdict, rank, expanded, onToggle }: {
       <div className="matcher-card__top">
         <span className="matcher-card__rank">{rank}</span>
         <div className="matcher-card__cls-row">
-          <span className="matcher-card__cls" style={{ color: isBlocked ? 'var(--chalk-faint)' : spec.color }}>
+          <span
+            className="matcher-card__cls"
+            style={{ color: isBlocked ? 'var(--chalk-faint)' : spec.color }}
+          >
             {verdict.vessel_class}
           </span>
           <span className="matcher-card__dwt mono">
@@ -221,16 +308,38 @@ function VerdictCard({ verdict, rank, expanded, onToggle }: {
             <span className="mono">{verdict.berth.berth_id}</span>
           </div>
           <div className="matcher-berth__grid">
-            <div><span>Operator</span><b>{verdict.berth.operator}</b></div>
-            <div><span>All-tide draft</span><b className="mono">{verdict.berth.draft_max_m.toFixed(1)} m</b></div>
-            <div><span>On tide</span><b className="mono">{verdict.berth.draft_max_on_tide_m.toFixed(1)} m</b></div>
-            <div><span>Discharge</span><b className="mono">{verdict.berth.discharge_rate_tpd.toLocaleString('en-US')} t/d</b></div>
-            <div><span>Turnaround</span><b className="mono">{verdict.turnaround_days?.toFixed(1) ?? '—'} d</b></div>
-            <div><span>Night work</span><b>{verdict.berth.night_restricted ? 'restricted' : 'unrestricted'}</b></div>
+            <div>
+              <span>Operator</span>
+              <b>{verdict.berth.operator}</b>
+            </div>
+            <div>
+              <span>All-tide draft</span>
+              <b className="mono">{verdict.berth.draft_max_m.toFixed(1)} m</b>
+            </div>
+            <div>
+              <span>On tide</span>
+              <b className="mono">{verdict.berth.draft_max_on_tide_m.toFixed(1)} m</b>
+            </div>
+            <div>
+              <span>Discharge</span>
+              <b className="mono">{verdict.berth.discharge_rate_tpd.toLocaleString('en-US')} t/d</b>
+            </div>
+            <div>
+              <span>Turnaround</span>
+              <b className="mono">{verdict.turnaround_days?.toFixed(1) ?? '—'} d</b>
+            </div>
+            <div>
+              <span>Night work</span>
+              <b>{verdict.berth.night_restricted ? 'restricted' : 'unrestricted'}</b>
+            </div>
           </div>
           {verdict.berth.provenance.source_url && (
-            <a className="matcher-berth__src" href={verdict.berth.provenance.source_url}
-              target="_blank" rel="noreferrer">
+            <a
+              className="matcher-berth__src"
+              href={verdict.berth.provenance.source_url}
+              target="_blank"
+              rel="noreferrer"
+            >
               source · {verdict.berth.provenance.source_date}
             </a>
           )}
@@ -244,9 +353,9 @@ function VerdictCard({ verdict, rank, expanded, onToggle }: {
             <p>{verdict.lighterage.narrative}</p>
             <div className="matcher-lighterage__nums mono">
               {verdict.lighterage.tonnes_to_lighten.toLocaleString('en-US')} T ·{' '}
-              {verdict.lighterage.barge_trips} barge trips ·{' '}
-              +{verdict.lighterage.added_days.toFixed(1)} d ·{' '}
-              ${Math.round(verdict.lighterage.cost_usd).toLocaleString('en-US')}
+              {verdict.lighterage.barge_trips} barge trips · +
+              {verdict.lighterage.added_days.toFixed(1)} d · $
+              {Math.round(verdict.lighterage.cost_usd).toLocaleString('en-US')}
             </div>
           </div>
         </div>
@@ -260,8 +369,11 @@ function VerdictCard({ verdict, rank, expanded, onToggle }: {
           </button>
           {expanded && (
             <div className="matcher-considered">
-              {verdict.considered.map(c => (
-                <div key={c.berth_id} className={`matcher-considered__row matcher-considered__row--${OUTCOME_UI[c.outcome].cls}`}>
+              {verdict.considered.map((c) => (
+                <div
+                  key={c.berth_id}
+                  className={`matcher-considered__row matcher-considered__row--${OUTCOME_UI[c.outcome].cls}`}
+                >
                   <span className="mono matcher-considered__id">{c.berth_id}</span>
                   <span className="matcher-considered__reason">{c.reason}</span>
                 </div>

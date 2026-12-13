@@ -1,11 +1,21 @@
 import { useMemo, useState } from 'react';
 import {
-  Area, AreaChart, CartesianGrid, ComposedChart, LabelList, Line, ReferenceLine,
-  ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ComposedChart,
+  LabelList,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
-import { AlertTriangle, Anchor, Ship, Split } from 'lucide-react';
+import { AlertTriangle, Anchor, Download, Printer, Ship, Split } from 'lucide-react';
 import { apiGet, apiPost } from '../lib/api';
 import { useApiResource } from '../hooks/useApiResource';
+import { exportContractCsv, exportContractJson, printDecisionBrief } from '../lib/exportReport';
 import { fallbackContract, fallbackPorts } from '../lib/fallbacks';
 import type { ContractResponse, MultiPortResponse, PortsResponse } from '../lib/apiTypes';
 import DataOriginNotice from '../components/common/DataOriginNotice';
@@ -58,11 +68,17 @@ function CumulativeTooltip({ active, payload }: any) {
     <div className="cc-tip">
       <p className="cc-tip__head">Voyage {d.voyage}</p>
       <p className="cc-tip__row">
-        <span><i className="cc-tip__swatch" style={{ background: SPOT_HUE }} />Spot to date</span>
+        <span>
+          <i className="cc-tip__swatch" style={{ background: SPOT_HUE }} />
+          Spot to date
+        </span>
         <b>{cr(d.spot)}</b>
       </p>
       <p className="cc-tip__row">
-        <span><i className="cc-tip__swatch" style={{ background: CVC_HUE }} />CVC to date</span>
+        <span>
+          <i className="cc-tip__swatch" style={{ background: CVC_HUE }} />
+          CVC to date
+        </span>
         <b>{cr(d.cvc)}</b>
       </p>
       <p className="cc-tip__row cc-tip__row--sep">
@@ -78,8 +94,15 @@ function endLabel(lastIndex: number, text: string, fill: string, dy: number) {
   return (props: any) => {
     if (props.index !== lastIndex) return null;
     return (
-      <text x={props.x} y={props.y + dy} textAnchor="end" fill={fill}
-        fontSize={11} fontWeight={600} fontFamily="IBM Plex Mono, monospace">
+      <text
+        x={props.x}
+        y={props.y + dy}
+        textAnchor="end"
+        fill={fill}
+        fontSize={11}
+        fontWeight={600}
+        fontFamily="IBM Plex Mono, monospace"
+      >
         {text}
       </text>
     );
@@ -101,7 +124,8 @@ function CumulativeChart({ res }: { res: ContractResponse }) {
     return out;
   }, [res]);
 
-  if (!data.length) return <div className="cc-chart cc-chart--empty">No voyage detail available.</div>;
+  if (!data.length)
+    return <div className="cc-chart cc-chart--empty">No voyage detail available.</div>;
 
   const spotOnTop = res.spot_total_cr >= res.cvc_total_cr;
   const ABOVE = -11;
@@ -112,20 +136,55 @@ function CumulativeChart({ res }: { res: ContractResponse }) {
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 22, right: 18, left: 4, bottom: 4 }}>
           <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
-          <XAxis dataKey="voyage" tick={{ fill: 'var(--chalk-faint)', fontSize: 11 }}
-            tickLine={false} axisLine={{ stroke: 'rgba(255,255,255,0.08)' }} />
-          <YAxis tick={{ fill: 'var(--chalk-faint)', fontSize: 11 }} tickLine={false}
-            axisLine={false} width={52} tickFormatter={(v: number) => `₹${v.toFixed(0)}`} />
+          <XAxis
+            dataKey="voyage"
+            tick={{ fill: 'var(--chalk-faint)', fontSize: 11 }}
+            tickLine={false}
+            axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+          />
+          <YAxis
+            tick={{ fill: 'var(--chalk-faint)', fontSize: 11 }}
+            tickLine={false}
+            axisLine={false}
+            width={52}
+            tickFormatter={(v: number) => `₹${v.toFixed(0)}`}
+          />
           <Tooltip content={<CumulativeTooltip />} cursor={{ stroke: 'rgba(255,255,255,0.16)' }} />
-          <Line dataKey="spot" stroke={SPOT_HUE} strokeWidth={2} isAnimationActive={false}
+          <Line
+            dataKey="spot"
+            stroke={SPOT_HUE}
+            strokeWidth={2}
+            isAnimationActive={false}
             dot={{ r: 3.5, fill: SPOT_HUE, strokeWidth: 0 }}
-            activeDot={{ r: 5.5, fill: SPOT_HUE, stroke: 'var(--hull)', strokeWidth: 2 }}>
-            <LabelList dataKey="spot" content={endLabel(data.length - 1, cr(res.spot_total_cr), SPOT_HUE, spotOnTop ? ABOVE : BELOW)} />
+            activeDot={{ r: 5.5, fill: SPOT_HUE, stroke: 'var(--hull)', strokeWidth: 2 }}
+          >
+            <LabelList
+              dataKey="spot"
+              content={endLabel(
+                data.length - 1,
+                cr(res.spot_total_cr),
+                SPOT_HUE,
+                spotOnTop ? ABOVE : BELOW,
+              )}
+            />
           </Line>
-          <Line dataKey="cvc" stroke={CVC_HUE} strokeWidth={2} isAnimationActive={false}
+          <Line
+            dataKey="cvc"
+            stroke={CVC_HUE}
+            strokeWidth={2}
+            isAnimationActive={false}
             dot={{ r: 3.5, fill: CVC_HUE, strokeWidth: 0 }}
-            activeDot={{ r: 5.5, fill: CVC_HUE, stroke: 'var(--hull)', strokeWidth: 2 }}>
-            <LabelList dataKey="cvc" content={endLabel(data.length - 1, cr(res.cvc_total_cr), CVC_HUE, spotOnTop ? BELOW : ABOVE)} />
+            activeDot={{ r: 5.5, fill: CVC_HUE, stroke: 'var(--hull)', strokeWidth: 2 }}
+          >
+            <LabelList
+              dataKey="cvc"
+              content={endLabel(
+                data.length - 1,
+                cr(res.cvc_total_cr),
+                CVC_HUE,
+                spotOnTop ? BELOW : ABOVE,
+              )}
+            />
           </Line>
         </ComposedChart>
       </ResponsiveContainer>
@@ -138,7 +197,8 @@ function CumulativeChart({ res }: { res: ContractResponse }) {
 function rateTicks(from: number, to: number): { ticks: number[]; step: number } {
   const target = (to - from) / 5;
   const magnitude = 10 ** Math.floor(Math.log10(Math.max(target, 1e-6)));
-  const step = [1, 2, 2.5, 5, 10].map(m => m * magnitude).find(c => c >= target) ?? magnitude * 10;
+  const step =
+    [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((c) => c >= target) ?? magnitude * 10;
   const ticks: number[] = [];
   for (let t = Math.ceil(from / step) * step; t <= to + 1e-9; t += step) ticks.push(+t.toFixed(6));
   return { ticks, step };
@@ -170,12 +230,15 @@ function BreakEvenChart({ res }: { res: ContractResponse }) {
   }, [dist, res.break_even_usd_per_t]);
 
   const axis = useMemo(
-    () => (data.length ? rateTicks(data[0].rate, data[data.length - 1].rate) : { ticks: [], step: 1 }),
+    () =>
+      data.length ? rateTicks(data[0].rate, data[data.length - 1].rate) : { ticks: [], step: 1 },
     [data],
   );
 
   if (!data.length) {
-    return <div className="cc-chart cc-chart--empty">Forecast band too narrow to price this risk.</div>;
+    return (
+      <div className="cc-chart cc-chart--empty">Forecast band too narrow to price this risk.</div>
+    );
   }
 
   return (
@@ -183,21 +246,50 @@ function BreakEvenChart({ res }: { res: ContractResponse }) {
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 26, right: 14, left: 4, bottom: 4 }}>
           <CartesianGrid stroke="rgba(255,255,255,0.05)" vertical={false} />
-          <XAxis dataKey="rate" type="number" domain={['dataMin', 'dataMax']}
-            tick={{ fill: 'var(--chalk-faint)', fontSize: 11 }} tickLine={false}
-            axisLine={{ stroke: 'rgba(255,255,255,0.08)' }} ticks={axis.ticks}
-            tickFormatter={(v: number) => `$${v.toFixed(axis.step < 1 ? 1 : 0)}`} />
+          <XAxis
+            dataKey="rate"
+            type="number"
+            domain={['dataMin', 'dataMax']}
+            tick={{ fill: 'var(--chalk-faint)', fontSize: 11 }}
+            tickLine={false}
+            axisLine={{ stroke: 'rgba(255,255,255,0.08)' }}
+            ticks={axis.ticks}
+            tickFormatter={(v: number) => `$${v.toFixed(axis.step < 1 ? 1 : 0)}`}
+          />
           {/* Density height carries no unit the reader needs — area is the message. */}
           <YAxis hide />
-          <Area dataKey="spotWins" stroke={SPOT_HUE} strokeWidth={1.5} fill={SPOT_HUE}
-            fillOpacity={0.34} connectNulls={false} isAnimationActive={false} activeDot={false} />
-          <Area dataKey="cvcWins" stroke={CVC_HUE} strokeWidth={1.5} fill={CVC_HUE}
-            fillOpacity={0.24} connectNulls={false} isAnimationActive={false} activeDot={false} />
-          <ReferenceLine x={+res.break_even_usd_per_t.toFixed(3)} stroke="var(--chalk)" strokeWidth={1.5}
+          <Area
+            dataKey="spotWins"
+            stroke={SPOT_HUE}
+            strokeWidth={1.5}
+            fill={SPOT_HUE}
+            fillOpacity={0.34}
+            connectNulls={false}
+            isAnimationActive={false}
+            activeDot={false}
+          />
+          <Area
+            dataKey="cvcWins"
+            stroke={CVC_HUE}
+            strokeWidth={1.5}
+            fill={CVC_HUE}
+            fillOpacity={0.24}
+            connectNulls={false}
+            isAnimationActive={false}
+            activeDot={false}
+          />
+          <ReferenceLine
+            x={+res.break_even_usd_per_t.toFixed(3)}
+            stroke="var(--chalk)"
+            strokeWidth={1.5}
             label={{
-              value: `break-even ${usd(res.break_even_usd_per_t)}`, position: 'top',
-              fill: 'var(--chalk)', fontSize: 10.5, fontFamily: 'IBM Plex Mono, monospace',
-            }} />
+              value: `break-even ${usd(res.break_even_usd_per_t)}`,
+              position: 'top',
+              fill: 'var(--chalk)',
+              fontSize: 10.5,
+              fontFamily: 'IBM Plex Mono, monospace',
+            }}
+          />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -207,19 +299,36 @@ function BreakEvenChart({ res }: { res: ContractResponse }) {
 // ─── Slider ───────────────────────────────────────────────────────────────────
 
 function Slider(props: {
-  id: string; label: string; value: number; display: string;
-  min: number; max: number; step: number; minLabel: string; maxLabel: string;
-  hint: string; onChange: (v: number) => void;
+  id: string;
+  label: string;
+  value: number;
+  display: string;
+  min: number;
+  max: number;
+  step: number;
+  minLabel: string;
+  maxLabel: string;
+  hint: string;
+  onChange: (v: number) => void;
 }) {
   return (
     <div className="cc-slider-group">
       <div className="cc-slider-header">
-        <label className="label" htmlFor={props.id}>{props.label}</label>
+        <label className="label" htmlFor={props.id}>
+          {props.label}
+        </label>
         <span className="cc-slider-val mono">{props.display}</span>
       </div>
-      <input id={props.id} type="range" className="cc-slider"
-        min={props.min} max={props.max} step={props.step} value={props.value}
-        onChange={e => props.onChange(Number(e.target.value))} />
+      <input
+        id={props.id}
+        type="range"
+        className="cc-slider"
+        min={props.min}
+        max={props.max}
+        step={props.step}
+        value={props.value}
+        onChange={(e) => props.onChange(Number(e.target.value))}
+      />
       <div className="cc-slider-range">
         <span>{props.minLabel}</span>
         <span className="cc-slider-hint">{props.hint}</span>
@@ -237,40 +346,53 @@ export default function ContractComparison() {
   const [secondPortId, setSecondPortId] = useState('haldia');
 
   const set = <K extends keyof CvcInputs>(key: K, value: CvcInputs[K]) =>
-    setInputs(prev => ({ ...prev, [key]: value }));
+    setInputs((prev) => ({ ...prev, [key]: value }));
 
   const ports = useApiResource<PortsResponse>(
-    () => apiGet<PortsResponse>('/api/ports'), fallbackPorts(), [],
+    () => apiGet<PortsResponse>('/api/ports'),
+    fallbackPorts(),
+    [],
   );
 
   const contract = useApiResource<ContractResponse>(
-    () => apiPost<ContractResponse>('/api/contract', {
-      load_port_id: inputs.loadPortId,
-      discharge_port_id: inputs.dischargePortId,
-      commodity,
-      vessel_class: inputs.vesselClass,
-      cargo_tonnes: inputs.cargoTonnes,
-      num_voyages: inputs.numVoyages,
-      bunker_price_usd: inputs.bunkerPriceUsd,
-      demurrage_usd_per_day: inputs.demurrageUsdPerDay,
-      cvc_discount_pct: inputs.cvcDiscountPct,
-    }),
+    () =>
+      apiPost<ContractResponse>('/api/contract', {
+        load_port_id: inputs.loadPortId,
+        discharge_port_id: inputs.dischargePortId,
+        commodity,
+        vessel_class: inputs.vesselClass,
+        cargo_tonnes: inputs.cargoTonnes,
+        num_voyages: inputs.numVoyages,
+        bunker_price_usd: inputs.bunkerPriceUsd,
+        demurrage_usd_per_day: inputs.demurrageUsdPerDay,
+        cvc_discount_pct: inputs.cvcDiscountPct,
+      }),
     fallbackContract(inputs),
     [inputs, commodity],
   );
 
   const multiport = useApiResource<MultiPortResponse | null>(
-    () => apiPost<MultiPortResponse>('/api/contract/multiport', {
-      load_port_id: inputs.loadPortId,
-      discharge_port_ids: [inputs.dischargePortId, secondPortId],
-      vessel_class: inputs.vesselClass,
-      commodity,
-      total_tonnes: inputs.cargoTonnes,
-      bunker_price_usd: inputs.bunkerPriceUsd,
-      demurrage_usd_per_day: inputs.demurrageUsdPerDay,
-    }),
+    () =>
+      apiPost<MultiPortResponse>('/api/contract/multiport', {
+        load_port_id: inputs.loadPortId,
+        discharge_port_ids: [inputs.dischargePortId, secondPortId],
+        vessel_class: inputs.vesselClass,
+        commodity,
+        total_tonnes: inputs.cargoTonnes,
+        bunker_price_usd: inputs.bunkerPriceUsd,
+        demurrage_usd_per_day: inputs.demurrageUsdPerDay,
+      }),
     null,
-    [inputs.loadPortId, inputs.dischargePortId, secondPortId, inputs.vesselClass, inputs.cargoTonnes, commodity, inputs.bunkerPriceUsd, inputs.demurrageUsdPerDay],
+    [
+      inputs.loadPortId,
+      inputs.dischargePortId,
+      secondPortId,
+      inputs.vesselClass,
+      inputs.cargoTonnes,
+      commodity,
+      inputs.bunkerPriceUsd,
+      inputs.demurrageUsdPerDay,
+    ],
   );
 
   const res = contract.data;
@@ -278,13 +400,14 @@ export default function ContractComparison() {
   const cheapest = res.cheapest_structure ?? (cvcWins ? 'cvc' : 'spot');
 
   const activePreset = PROGRAMME_PRESETS.find(
-    p => p.inputs.loadPortId === inputs.loadPortId
-      && p.inputs.dischargePortId === inputs.dischargePortId
-      && p.inputs.vesselClass === inputs.vesselClass,
+    (p) =>
+      p.inputs.loadPortId === inputs.loadPortId &&
+      p.inputs.dischargePortId === inputs.dischargePortId &&
+      p.inputs.vesselClass === inputs.vesselClass,
   );
 
   const dischargePorts = ports.data.discharge_ports;
-  const otherPorts = dischargePorts.filter(p => p.id !== inputs.dischargePortId);
+  const otherPorts = dischargePorts.filter((p) => p.id !== inputs.dischargePortId);
 
   // Probability the lock beats spot, from the same distribution the chart draws.
   const probCvc = 1 - res.prob_spot_wins;
@@ -295,6 +418,17 @@ export default function ContractComparison() {
       <div className={`cc-verdict ${cvcWins ? 'cc-verdict--green' : 'cc-verdict--red'}`}>
         <div className="cc-verdict__dot" />
         <p className="cc-verdict__text">{res.headline}</p>
+        <div className="no-print" style={{ display: 'flex', gap: '0.4rem', flexShrink: 0 }}>
+          <button type="button" className="btn btn-ghost" onClick={() => exportContractCsv(res)}>
+            <Download size={13} aria-hidden="true" /> CSV
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => exportContractJson(res)}>
+            <Download size={13} aria-hidden="true" /> JSON
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={printDecisionBrief}>
+            <Printer size={13} aria-hidden="true" /> Print
+          </button>
+        </div>
         <span className="cc-verdict__tag">{cvcWins ? 'LOCK CVC' : 'STAY SPOT'}</span>
       </div>
 
@@ -310,15 +444,20 @@ export default function ContractComparison() {
         <div className="card cc-scenario">
           <div className="cc-scenario__presets">
             <span className="card-title cc-scenario__presets-label">Programme</span>
-            {PROGRAMME_PRESETS.map(p => (
-              <button key={p.id} title={p.hint}
+            {PROGRAMME_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                title={p.hint}
                 className={`cc-preset ${activePreset?.id === p.id ? 'cc-preset--active' : ''}`}
-                onClick={() => setInputs(prev => ({
-                  ...p.inputs,
-                  bunkerPriceUsd: prev.bunkerPriceUsd,
-                  demurrageUsdPerDay: prev.demurrageUsdPerDay,
-                  cvcDiscountPct: prev.cvcDiscountPct,
-                }))}>
+                onClick={() =>
+                  setInputs((prev) => ({
+                    ...p.inputs,
+                    bunkerPriceUsd: prev.bunkerPriceUsd,
+                    demurrageUsdPerDay: prev.demurrageUsdPerDay,
+                    cvcDiscountPct: prev.cvcDiscountPct,
+                  }))
+                }
+              >
                 {p.label}
               </button>
             ))}
@@ -326,46 +465,104 @@ export default function ContractComparison() {
 
           <div className="cc-scenario__fields">
             <div className="cc-field">
-              <label className="label" htmlFor="cc-load">Load port</label>
-              <select id="cc-load" className="select" value={inputs.loadPortId}
-                onChange={e => set('loadPortId', e.target.value)}>
-                {ports.data.loading_ports.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}, {p.country}</option>
+              <label className="label" htmlFor="cc-load">
+                Load port
+              </label>
+              <select
+                id="cc-load"
+                className="select"
+                value={inputs.loadPortId}
+                onChange={(e) => set('loadPortId', e.target.value)}
+              >
+                {ports.data.loading_ports.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}, {p.country}
+                  </option>
                 ))}
               </select>
             </div>
             <div className="cc-field">
-              <label className="label" htmlFor="cc-discharge">Discharge port</label>
-              <select id="cc-discharge" className="select" value={inputs.dischargePortId}
-                onChange={e => set('dischargePortId', e.target.value)}>
-                {dischargePorts.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              <label className="label" htmlFor="cc-discharge">
+                Discharge port
+              </label>
+              <select
+                id="cc-discharge"
+                className="select"
+                value={inputs.dischargePortId}
+                onChange={(e) => set('dischargePortId', e.target.value)}
+              >
+                {dischargePorts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="cc-field">
-              <label className="label" htmlFor="cc-commodity">Commodity</label>
-              <select id="cc-commodity" className="select" value={commodity}
-                onChange={e => setCommodity(e.target.value)}>
-                {COMMODITIES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+              <label className="label" htmlFor="cc-commodity">
+                Commodity
+              </label>
+              <select
+                id="cc-commodity"
+                className="select"
+                value={commodity}
+                onChange={(e) => setCommodity(e.target.value)}
+              >
+                {COMMODITIES.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="cc-field">
-              <label className="label" htmlFor="cc-vessel">Vessel class</label>
-              <select id="cc-vessel" className="select" value={inputs.vesselClass}
-                onChange={e => set('vesselClass', e.target.value as VesselClass)}>
-                {VESSEL_CLASSES.map(c => <option key={c} value={c}>{c}</option>)}
+              <label className="label" htmlFor="cc-vessel">
+                Vessel class
+              </label>
+              <select
+                id="cc-vessel"
+                className="select"
+                value={inputs.vesselClass}
+                onChange={(e) => set('vesselClass', e.target.value as VesselClass)}
+              >
+                {VESSEL_CLASSES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="cc-field">
-              <label className="label" htmlFor="cc-tonnes">Cargo per voyage</label>
-              <input id="cc-tonnes" className="input mono" type="number"
-                min={10_000} max={250_000} step={1_000} value={inputs.cargoTonnes}
-                onChange={e => set('cargoTonnes', Math.max(1_000, Number(e.target.value) || 0))} />
+              <label className="label" htmlFor="cc-tonnes">
+                Cargo per voyage
+              </label>
+              <input
+                id="cc-tonnes"
+                className="input mono"
+                type="number"
+                min={10_000}
+                max={250_000}
+                step={1_000}
+                value={inputs.cargoTonnes}
+                onChange={(e) => set('cargoTonnes', Math.max(1_000, Number(e.target.value) || 0))}
+              />
             </div>
             <div className="cc-field">
-              <label className="label" htmlFor="cc-voyages">Voyages</label>
-              <input id="cc-voyages" className="input mono" type="number"
-                min={1} max={12} step={1} value={inputs.numVoyages}
-                onChange={e => set('numVoyages', Math.min(12, Math.max(1, Number(e.target.value) || 1)))} />
+              <label className="label" htmlFor="cc-voyages">
+                Voyages
+              </label>
+              <input
+                id="cc-voyages"
+                className="input mono"
+                type="number"
+                min={1}
+                max={12}
+                step={1}
+                value={inputs.numVoyages}
+                onChange={(e) =>
+                  set('numVoyages', Math.min(12, Math.max(1, Number(e.target.value) || 1)))
+                }
+              />
             </div>
           </div>
         </div>
@@ -375,7 +572,8 @@ export default function ContractComparison() {
           <div className="cc-flags">
             {res.blocked_reason && (
               <div className="cc-flag cc-flag--block">
-                <AlertTriangle size={14} /><span>{res.blocked_reason}</span>
+                <AlertTriangle size={14} />
+                <span>{res.blocked_reason}</span>
               </div>
             )}
             {res.berth && !res.blocked_reason && (
@@ -384,7 +582,12 @@ export default function ContractComparison() {
                 <span>
                   <b>{res.berth.berth_name ?? res.berth.berth_id}</b> · {res.berth.reason}
                   {res.berth.provenance.source_url && (
-                    <a href={res.berth.provenance.source_url} target="_blank" rel="noreferrer" className="cc-flag__src">
+                    <a
+                      href={res.berth.provenance.source_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="cc-flag__src"
+                    >
                       source {res.berth.provenance.source_date}
                     </a>
                   )}
@@ -394,7 +597,10 @@ export default function ContractComparison() {
             {res.lighterage_tonnes > 0 && (
               <div className="cc-flag cc-flag--info">
                 <Anchor size={14} />
-                <span>{res.lighterage_tonnes.toLocaleString('en-US')} T lightered per voyage before berthing.</span>
+                <span>
+                  {res.lighterage_tonnes.toLocaleString('en-US')} T lightered per voyage before
+                  berthing.
+                </span>
               </div>
             )}
           </div>
@@ -404,7 +610,10 @@ export default function ContractComparison() {
         <div className="cc-kpis">
           <div className="cc-kpi cc-kpi--hero">
             <span className="cc-kpi__label">Programme delta</span>
-            <span className="cc-kpi__hero mono" style={{ color: cvcWins ? 'var(--sig-green)' : 'var(--sig-red)' }}>
+            <span
+              className="cc-kpi__hero mono"
+              style={{ color: cvcWins ? 'var(--sig-green)' : 'var(--sig-red)' }}
+            >
               {cr(Math.abs(res.delta_cr))}
             </span>
             <span className="cc-kpi__sub">
@@ -413,13 +622,18 @@ export default function ContractComparison() {
           </div>
           <div className="cc-kpi">
             <span className="cc-kpi__label">Break-even spot rate</span>
-            <span className="cc-kpi__val mono">{usd(res.break_even_usd_per_t)}<i>/T</i></span>
+            <span className="cc-kpi__val mono">
+              {usd(res.break_even_usd_per_t)}
+              <i>/T</i>
+            </span>
             <span className="cc-kpi__sub">the average spot level where both cost the same</span>
           </div>
           <div className="cc-kpi">
             <span className="cc-kpi__label">Chance spot wins</span>
-            <span className="cc-kpi__val mono"
-              style={{ color: res.prob_spot_wins > 0.4 ? 'var(--sig-amber)' : 'var(--chalk)' }}>
+            <span
+              className="cc-kpi__val mono"
+              style={{ color: res.prob_spot_wins > 0.4 ? 'var(--sig-amber)' : 'var(--chalk)' }}
+            >
               {pct(res.prob_spot_wins)}
             </span>
             <span className="cc-kpi__sub">
@@ -428,19 +642,27 @@ export default function ContractComparison() {
           </div>
           <div className="cc-kpi">
             <span className="cc-kpi__label">Locked CVC rate</span>
-            <span className="cc-kpi__val mono" style={{ color: CVC_HUE }}>{usd(res.locked_rate_usd_per_t)}<i>/T</i></span>
+            <span className="cc-kpi__val mono" style={{ color: CVC_HUE }}>
+              {usd(res.locked_rate_usd_per_t)}
+              <i>/T</i>
+            </span>
             <span className="cc-kpi__sub">
-              {inputs.cvcDiscountPct.toFixed(1)}% off today's {usd(res.market_rate_usd_per_t)}/T market
+              {inputs.cvcDiscountPct.toFixed(1)}% off today's {usd(res.market_rate_usd_per_t)}/T
+              market
             </span>
           </div>
         </div>
 
         {/* ⑤ Three structures side by side ───────────────────────────── */}
         <div className="card cc-structures">
-          <p className="card-title">Contract structure — same cargo, same programme, three ways to buy it</p>
+          <p className="card-title">
+            Contract structure — same cargo, same programme, three ways to buy it
+          </p>
           <div className="cc-struct-grid">
             <StructureCard
-              name="Single spot voyages" hue={SPOT_HUE} total={res.spot_total_cr}
+              name="Single spot voyages"
+              hue={SPOT_HUE}
+              total={res.spot_total_cr}
               winner={cheapest === 'spot'}
               lines={[
                 ['Priced at', `${res.num_voyages} separate fixtures`],
@@ -451,7 +673,9 @@ export default function ContractComparison() {
               note="Every voyage at whatever the market is that week. Maximum flexibility, maximum exposure."
             />
             <StructureCard
-              name="Consecutive voyage charter" hue={CVC_HUE} total={res.cvc_total_cr}
+              name="Consecutive voyage charter"
+              hue={CVC_HUE}
+              total={res.cvc_total_cr}
               winner={cheapest === 'cvc'}
               delta={-res.delta_cr}
               lines={[
@@ -464,11 +688,16 @@ export default function ContractComparison() {
             />
             {res.ptc ? (
               <StructureCard
-                name="Period time charter" hue={PTC_HUE} total={res.ptc.total_cr}
+                name="Period time charter"
+                hue={PTC_HUE}
+                total={res.ptc.total_cr}
                 winner={cheapest === 'ptc'}
                 delta={res.ptc.vs_spot_cr * -1}
                 lines={[
-                  ['Priced at', `$${(res.ptc.hire_usd_per_day / 1000).toFixed(1)}k/day × ${res.ptc.hire_days.toFixed(0)} d`],
+                  [
+                    'Priced at',
+                    `$${(res.ptc.hire_usd_per_day / 1000).toFixed(1)}k/day × ${res.ptc.hire_days.toFixed(0)} d`,
+                  ],
                   ['Hire', cr(res.ptc.hire_cr)],
                   ['Bunkers', `${cr(res.ptc.bunkers_cr)} — charterer buys the fuel`],
                   ['Demurrage', 'none, the waiting is your own time'],
@@ -490,15 +719,22 @@ export default function ContractComparison() {
             <div className="cc-chart-head">
               <p className="card-title">Cumulative programme cost</p>
               <div className="cc-legend">
-                <span className="cc-legend__item"><i style={{ background: SPOT_HUE }} />Spot at forecast</span>
-                <span className="cc-legend__item"><i style={{ background: CVC_HUE }} />CVC locked</span>
+                <span className="cc-legend__item">
+                  <i style={{ background: SPOT_HUE }} />
+                  Spot at forecast
+                </span>
+                <span className="cc-legend__item">
+                  <i style={{ background: CVC_HUE }} />
+                  CVC locked
+                </span>
               </div>
             </div>
             <CumulativeChart res={res} />
             {res.band && (
               <p className="cc-chart-note">
                 At the floor and ceiling of the forecast's 90% interval, spot lands anywhere from{' '}
-                {spotVersusLock(res.band.low_delta_cr)} than the lock to {spotVersusLock(res.band.high_delta_cr)}.
+                {spotVersusLock(res.band.low_delta_cr)} than the lock to{' '}
+                {spotVersusLock(res.band.high_delta_cr)}.
               </p>
             )}
           </div>
@@ -507,8 +743,14 @@ export default function ContractComparison() {
             <div className="cc-chart-head">
               <p className="card-title">Where the forecast puts the average rate</p>
               <div className="cc-legend">
-                <span className="cc-legend__item"><i style={{ background: SPOT_HUE }} />Spot wins {pct(res.prob_spot_wins)}</span>
-                <span className="cc-legend__item"><i style={{ background: CVC_HUE }} />CVC wins {pct(probCvc)}</span>
+                <span className="cc-legend__item">
+                  <i style={{ background: SPOT_HUE }} />
+                  Spot wins {pct(res.prob_spot_wins)}
+                </span>
+                <span className="cc-legend__item">
+                  <i style={{ background: CVC_HUE }} />
+                  CVC wins {pct(probCvc)}
+                </span>
               </div>
             </div>
             <BreakEvenChart res={res} />
@@ -526,8 +768,11 @@ export default function ContractComparison() {
           origin={multiport.origin}
           secondPortId={secondPortId}
           onSecondPort={setSecondPortId}
-          options={otherPorts.map(p => ({ id: p.id, name: p.name }))}
-          firstPortName={dischargePorts.find(p => p.id === inputs.dischargePortId)?.name ?? inputs.dischargePortId}
+          options={otherPorts.map((p) => ({ id: p.id, name: p.name }))}
+          firstPortName={
+            dischargePorts.find((p) => p.id === inputs.dischargePortId)?.name ??
+            inputs.dischargePortId
+          }
         />
 
         {/* ⑧ Line items ──────────────────────────────────────────────── */}
@@ -544,7 +789,7 @@ export default function ContractComparison() {
                 </tr>
               </thead>
               <tbody>
-                {res.line_items.map(item => {
+                {res.line_items.map((item) => {
                   const d = item.cvc_cr - item.spot_cr;
                   const inert = Math.abs(d) < 0.005;
                   return (
@@ -555,8 +800,16 @@ export default function ContractComparison() {
                       </td>
                       <td className="cc-num mono cc-col-spot">{cr(item.spot_cr)}</td>
                       <td className="cc-num mono cc-col-cvc">{cr(item.cvc_cr)}</td>
-                      <td className="cc-num mono"
-                        style={{ color: inert ? 'var(--chalk-faint)' : d < 0 ? 'var(--sig-green)' : 'var(--sig-red)' }}>
+                      <td
+                        className="cc-num mono"
+                        style={{
+                          color: inert
+                            ? 'var(--chalk-faint)'
+                            : d < 0
+                              ? 'var(--sig-green)'
+                              : 'var(--sig-red)',
+                        }}
+                      >
                         {inert ? 'cancels' : vsSpot(d)}
                       </td>
                     </tr>
@@ -568,7 +821,10 @@ export default function ContractComparison() {
                   <td>Total</td>
                   <td className="cc-num">{cr(res.spot_total_cr)}</td>
                   <td className="cc-num">{cr(res.cvc_total_cr)}</td>
-                  <td className="cc-num" style={{ color: cvcWins ? 'var(--sig-green)' : 'var(--sig-red)' }}>
+                  <td
+                    className="cc-num"
+                    style={{ color: cvcWins ? 'var(--sig-green)' : 'var(--sig-red)' }}
+                  >
                     {vsSpot(-res.delta_cr)}
                   </td>
                 </tr>
@@ -581,43 +837,109 @@ export default function ContractComparison() {
         <div className="card cc-controls">
           <p className="card-title">Assumptions — everything above recomputes live</p>
           <div className="cc-sliders">
-            <Slider id="cc-slider-discount" label="CVC negotiated discount"
-              value={inputs.cvcDiscountPct} display={`${inputs.cvcDiscountPct.toFixed(1)}%`}
-              min={0} max={25} step={0.5} minLabel="0%" maxLabel="25%"
-              hint={inputs.cvcDiscountPct < 3 ? 'thin — the lock is buying certainty, not price'
-                : inputs.cvcDiscountPct > 15 ? 'unusually deep — check the owner can perform'
-                  : 'typical range for a multi-voyage commitment'}
-              onChange={v => set('cvcDiscountPct', v)} />
-            <Slider id="cc-slider-bunker" label="Bunker price (VLSFO)"
-              value={inputs.bunkerPriceUsd} display={`$${inputs.bunkerPriceUsd}/T`}
-              min={350} max={950} step={10} minLabel="$350" maxLabel="$950"
-              hint={inputs.bunkerPriceUsd === BUNKER_BASIS_USD
-                ? `at the $${BUNKER_BASIS_USD} contract basis — no adjustment either way`
-                : inputs.bunkerPriceUsd > BUNKER_BASIS_USD
-                  ? 'above basis — the CVC clause absorbs most of it, the time charter none'
-                  : 'below basis — spot keeps the whole credit'}
-              onChange={v => set('bunkerPriceUsd', v)} />
-            <Slider id="cc-slider-demurrage" label="Demurrage rate"
-              value={inputs.demurrageUsdPerDay} display={`$${(inputs.demurrageUsdPerDay / 1000).toFixed(0)}k/day`}
-              min={5_000} max={60_000} step={1_000} minLabel="$5k" maxLabel="$60k"
-              hint={res.profile ? `${res.profile.wait_days_spot.toFixed(1)} d expected wait on spot` : 'expected berth waiting'}
-              onChange={v => set('demurrageUsdPerDay', v)} />
+            <Slider
+              id="cc-slider-discount"
+              label="CVC negotiated discount"
+              value={inputs.cvcDiscountPct}
+              display={`${inputs.cvcDiscountPct.toFixed(1)}%`}
+              min={0}
+              max={25}
+              step={0.5}
+              minLabel="0%"
+              maxLabel="25%"
+              hint={
+                inputs.cvcDiscountPct < 3
+                  ? 'thin — the lock is buying certainty, not price'
+                  : inputs.cvcDiscountPct > 15
+                    ? 'unusually deep — check the owner can perform'
+                    : 'typical range for a multi-voyage commitment'
+              }
+              onChange={(v) => set('cvcDiscountPct', v)}
+            />
+            <Slider
+              id="cc-slider-bunker"
+              label="Bunker price (VLSFO)"
+              value={inputs.bunkerPriceUsd}
+              display={`$${inputs.bunkerPriceUsd}/T`}
+              min={350}
+              max={950}
+              step={10}
+              minLabel="$350"
+              maxLabel="$950"
+              hint={
+                inputs.bunkerPriceUsd === BUNKER_BASIS_USD
+                  ? `at the $${BUNKER_BASIS_USD} contract basis — no adjustment either way`
+                  : inputs.bunkerPriceUsd > BUNKER_BASIS_USD
+                    ? 'above basis — the CVC clause absorbs most of it, the time charter none'
+                    : 'below basis — spot keeps the whole credit'
+              }
+              onChange={(v) => set('bunkerPriceUsd', v)}
+            />
+            <Slider
+              id="cc-slider-demurrage"
+              label="Demurrage rate"
+              value={inputs.demurrageUsdPerDay}
+              display={`$${(inputs.demurrageUsdPerDay / 1000).toFixed(0)}k/day`}
+              min={5_000}
+              max={60_000}
+              step={1_000}
+              minLabel="$5k"
+              maxLabel="$60k"
+              hint={
+                res.profile
+                  ? `${res.profile.wait_days_spot.toFixed(1)} d expected wait on spot`
+                  : 'expected berth waiting'
+              }
+              onChange={(v) => set('demurrageUsdPerDay', v)}
+            />
           </div>
         </div>
 
         {/* ⑩ Voyage profile ──────────────────────────────────────────── */}
         {res.profile && (
           <div className="card cc-profile">
-            <p className="card-title"><Ship size={12} /> Voyage profile behind these numbers</p>
+            <p className="card-title">
+              <Ship size={12} /> Voyage profile behind these numbers
+            </p>
             <div className="cc-profile__grid">
-              <div><span>Sailed distance</span><b className="mono">{Math.round(res.profile.distance_nm).toLocaleString('en-US')} nm</b></div>
-              <div><span>Sea days, round trip</span><b className="mono">{res.profile.sea_days.toFixed(1)} d</b></div>
-              <div><span>Cargo operations</span><b className="mono">{res.profile.cargo_days.toFixed(1)} d</b></div>
-              <div><span>Expected wait, spot</span><b className="mono">{res.profile.wait_days_spot.toFixed(1)} d</b></div>
-              <div><span>Round trip</span><b className="mono">{res.profile.round_trip_days.toFixed(1)} d</b></div>
-              <div><span>Bunkers burnt</span><b className="mono">{Math.round(res.profile.bunker_tonnes).toLocaleString('en-US')} T</b></div>
-              <div><span>Programme span</span><b className="mono">{Math.round(res.profile.round_trip_days * res.num_voyages)} d</b></div>
-              <div><span>Discharge berth</span><b className="mono">{res.berth?.berth_id ?? '—'}</b></div>
+              <div>
+                <span>Sailed distance</span>
+                <b className="mono">
+                  {Math.round(res.profile.distance_nm).toLocaleString('en-US')} nm
+                </b>
+              </div>
+              <div>
+                <span>Sea days, round trip</span>
+                <b className="mono">{res.profile.sea_days.toFixed(1)} d</b>
+              </div>
+              <div>
+                <span>Cargo operations</span>
+                <b className="mono">{res.profile.cargo_days.toFixed(1)} d</b>
+              </div>
+              <div>
+                <span>Expected wait, spot</span>
+                <b className="mono">{res.profile.wait_days_spot.toFixed(1)} d</b>
+              </div>
+              <div>
+                <span>Round trip</span>
+                <b className="mono">{res.profile.round_trip_days.toFixed(1)} d</b>
+              </div>
+              <div>
+                <span>Bunkers burnt</span>
+                <b className="mono">
+                  {Math.round(res.profile.bunker_tonnes).toLocaleString('en-US')} T
+                </b>
+              </div>
+              <div>
+                <span>Programme span</span>
+                <b className="mono">
+                  {Math.round(res.profile.round_trip_days * res.num_voyages)} d
+                </b>
+              </div>
+              <div>
+                <span>Discharge berth</span>
+                <b className="mono">{res.berth?.berth_id ?? '—'}</b>
+              </div>
             </div>
           </div>
         )}
@@ -628,25 +950,53 @@ export default function ContractComparison() {
 
 // ─── Structure card ───────────────────────────────────────────────────────────
 
-function StructureCard({ name, hue, total, winner, delta, lines, note }: {
-  name: string; hue: string; total: number; winner: boolean;
-  delta?: number; lines: [string, string][]; note: string;
+function StructureCard({
+  name,
+  hue,
+  total,
+  winner,
+  delta,
+  lines,
+  note,
+}: {
+  name: string;
+  hue: string;
+  total: number;
+  winner: boolean;
+  delta?: number;
+  lines: [string, string][];
+  note: string;
 }) {
   return (
-    <div className={`cc-struct ${winner ? 'cc-struct--winner' : ''}`} style={winner ? { borderColor: hue } : {}}>
+    <div
+      className={`cc-struct ${winner ? 'cc-struct--winner' : ''}`}
+      style={winner ? { borderColor: hue } : {}}
+    >
       <div className="cc-struct__head">
-        <span className="cc-struct__name" style={{ color: hue }}>{name}</span>
-        {winner && <span className="cc-struct__badge" style={{ color: hue, borderColor: hue }}>cheapest</span>}
+        <span className="cc-struct__name" style={{ color: hue }}>
+          {name}
+        </span>
+        {winner && (
+          <span className="cc-struct__badge" style={{ color: hue, borderColor: hue }}>
+            cheapest
+          </span>
+        )}
       </div>
       <div className="cc-struct__total mono">{cr(total)}</div>
       {delta !== undefined && (
-        <div className="cc-struct__delta mono" style={{ color: delta <= 0 ? 'var(--sig-green)' : 'var(--sig-red)' }}>
+        <div
+          className="cc-struct__delta mono"
+          style={{ color: delta <= 0 ? 'var(--sig-green)' : 'var(--sig-red)' }}
+        >
           {vsSpot(delta)} vs spot
         </div>
       )}
       <div className="cc-struct__lines">
         {lines.map(([k, v]) => (
-          <div key={k} className="cc-struct__line"><span>{k}</span><b>{v}</b></div>
+          <div key={k} className="cc-struct__line">
+            <span>{k}</span>
+            <b>{v}</b>
+          </div>
         ))}
       </div>
       <p className="cc-struct__note">{note}</p>
@@ -656,7 +1006,14 @@ function StructureCard({ name, hue, total, winner, delta, lines, note }: {
 
 // ─── Multi-port discharge ─────────────────────────────────────────────────────
 
-function MultiPortCard({ data, origin, secondPortId, onSecondPort, options, firstPortName }: {
+function MultiPortCard({
+  data,
+  origin,
+  secondPortId,
+  onSecondPort,
+  options,
+  firstPortName,
+}: {
   data: MultiPortResponse | null;
   origin: string;
   secondPortId: string;
@@ -667,12 +1024,24 @@ function MultiPortCard({ data, origin, secondPortId, onSecondPort, options, firs
   return (
     <div className="card cc-multiport">
       <div className="cc-multiport__head">
-        <p className="card-title"><Split size={12} /> Multi-port discharge</p>
+        <p className="card-title">
+          <Split size={12} /> Multi-port discharge
+        </p>
         <div className="cc-multiport__control">
-          <label className="label" htmlFor="cc-second-port">Second discharge port</label>
-          <select id="cc-second-port" className="select" value={secondPortId}
-            onChange={e => onSecondPort(e.target.value)}>
-            {options.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <label className="label" htmlFor="cc-second-port">
+            Second discharge port
+          </label>
+          <select
+            id="cc-second-port"
+            className="select"
+            value={secondPortId}
+            onChange={(e) => onSecondPort(e.target.value)}
+          >
+            {options.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -709,10 +1078,10 @@ function MultiPortCard({ data, origin, secondPortId, onSecondPort, options, firs
           </div>
 
           <p className="cc-multiport__note">
-            {firstPortName} to {options.find(o => o.id === secondPortId)?.name} is{' '}
-            {Math.round(data.inter_port_nm)} nm, about {data.inter_port_days.toFixed(1)} days of extra
-            steaming. A split pays when it buys reach the single call cannot, or when two parcels
-            beat a barge bill. It does not pay simply because it sounds clever.
+            {firstPortName} to {options.find((o) => o.id === secondPortId)?.name} is{' '}
+            {Math.round(data.inter_port_nm)} nm, about {data.inter_port_days.toFixed(1)} days of
+            extra steaming. A split pays when it buys reach the single call cannot, or when two
+            parcels beat a barge bill. It does not pay simply because it sounds clever.
           </p>
         </>
       )}
@@ -720,9 +1089,22 @@ function MultiPortCard({ data, origin, secondPortId, onSecondPort, options, firs
   );
 }
 
-function OptionRow({ label, totalCr, days, feasible, calls, deltaCr, isBaseline }: {
-  label: string; totalCr: number; days: number; feasible: boolean;
-  calls: MultiPortResponse['baseline']['calls']; deltaCr?: number; isBaseline?: boolean;
+function OptionRow({
+  label,
+  totalCr,
+  days,
+  feasible,
+  calls,
+  deltaCr,
+  isBaseline,
+}: {
+  label: string;
+  totalCr: number;
+  days: number;
+  feasible: boolean;
+  calls: MultiPortResponse['baseline']['calls'];
+  deltaCr?: number;
+  isBaseline?: boolean;
 }) {
   return (
     <div className={`cc-mp-option ${feasible ? '' : 'cc-mp-option--blocked'}`}>
@@ -733,15 +1115,20 @@ function OptionRow({ label, totalCr, days, feasible, calls, deltaCr, isBaseline 
         </span>
         <span className="cc-mp-option__total mono">{cr(totalCr)}</span>
         {deltaCr !== undefined && (
-          <span className="cc-mp-option__delta mono"
-            style={{ color: deltaCr <= 0 ? 'var(--sig-green)' : 'var(--sig-red)' }}>
+          <span
+            className="cc-mp-option__delta mono"
+            style={{ color: deltaCr <= 0 ? 'var(--sig-green)' : 'var(--sig-red)' }}
+          >
             {deltaCr <= 0 ? '−' : '+'}₹{Math.abs(deltaCr).toFixed(2)} Cr
           </span>
         )}
       </div>
       <div className="cc-mp-calls">
-        {calls.map(c => (
-          <div key={`${c.port_id}-${c.tonnes}`} className={`cc-mp-call cc-mp-call--${c.outcome === 'REJECT' ? 'red' : c.outcome === 'ACCEPT_HIGH_TIDE_ONLY' ? 'amber' : 'green'}`}>
+        {calls.map((c) => (
+          <div
+            key={`${c.port_id}-${c.tonnes}`}
+            className={`cc-mp-call cc-mp-call--${c.outcome === 'REJECT' ? 'red' : c.outcome === 'ACCEPT_HIGH_TIDE_ONLY' ? 'amber' : 'green'}`}
+          >
             <span className="cc-mp-call__port">{c.port_name}</span>
             <span className="mono">{c.tonnes.toLocaleString('en-US')} T</span>
             <span className="mono">arrives {c.arrival_draft_m.toFixed(2)} m</span>
