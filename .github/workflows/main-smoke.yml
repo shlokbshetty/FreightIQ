@@ -1,4 +1,4 @@
-name: Main Verification & Smoke Test
+name: Main E2E Smoke
 
 on:
   push:
@@ -13,8 +13,62 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  main-smoke:
-    name: Main Build, Tests & Smoke Test
+  build-frontend:
+    name: Build Production Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Upload built dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist
+          retention-days: 1
+
+  train-models:
+    name: Train Offline Models
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: '3.12'
+
+      - name: Install backend dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Train offline SARIMAX models
+        env:
+          FREIGHTIQ_OFFLINE: '1'
+        run: uv run python train.py --no-backtest
+
+      - name: Upload trained SARIMAX bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: sarimax-models
+          path: backend/models/sarimax_*.pkl
+          retention-days: 1
+
+  e2e-smoke:
+    name: E2E API & UI Smoke Test
+    needs: [build-frontend, train-models]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,28 +83,24 @@ jobs:
           enable-cache: true
           python-version: '3.12'
 
+      - name: Download built frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist
+
+      - name: Download trained SARIMAX models
+        uses: actions/download-artifact@v4
+        with:
+          name: sarimax-models
+          path: backend/models
+
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Install backend dependencies
+      - name: Install backend runtime dependencies
         working-directory: backend
-        run: uv sync --frozen --group dev
-
-      - name: Run frontend tests
-        run: npm test
-
-      - name: Build production frontend
-        run: npm run build
-
-      - name: Train offline SARIMAX models
-        working-directory: backend
-        env:
-          FREIGHTIQ_OFFLINE: '1'
-        run: uv run python models/train.py --no-backtest
-
-      - name: Run backend test suite
-        working-directory: backend
-        run: uv run pytest -v
+        run: uv sync --frozen
 
       - name: Start API & preview server and run E2E smoke test
         shell: bash
@@ -58,7 +108,7 @@ jobs:
           set -euo pipefail
           (
             cd backend
-            FREIGHTIQ_OFFLINE=1 FREIGHTIQ_SCHEDULER_ENABLED=0 FREIGHTIQ_REFRESH_ON_STARTUP=0 \
+            FREIGHTIQ_OFFLINE=1 FREIGHTIQ_SCHEDULER=0 FREIGHTIQ_REFRESH_ON_STARTUP=0 \
               uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
           ) > /tmp/freightiq-api.log 2>&1 &
           API_PID=$!
@@ -67,6 +117,15 @@ jobs:
           WEB_PID=$!
 
           cleanup() {
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              echo "::group::FastAPI server log"
+              cat /tmp/freightiq-api.log || true
+              echo "::endgroup::"
+              echo "::group::Vite preview server log"
+              cat /tmp/freightiq-web.log || true
+              echo "::endgroup::"
+            fi
             kill "$API_PID" "$WEB_PID" 2>/dev/null || true
           }
           trap cleanup EXIT

@@ -1,6 +1,8 @@
-name: Pull Request CI
+name: CI
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,11 +12,11 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  frontend-ci:
-    name: Frontend CI
+  frontend-lint:
+    name: Frontend Lint, Format & Typecheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,14 +38,28 @@ jobs:
       - name: Typecheck (tsc)
         run: npm run typecheck
 
+  frontend-test-build:
+    name: Frontend Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
       - name: Unit & component tests (vitest)
         run: npm test
 
       - name: Production build
         run: npm run build
 
-  backend-ci:
-    name: Backend CI
+  backend-lint:
+    name: Backend Lint, Format & Typecheck
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -66,12 +82,29 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Type check (pyrefly)
-        run: uvx pyrefly check .
+        run: uv run --with pyrefly pyrefly check .
+
+  backend-test:
+    name: Backend Model & API Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: '3.12'
+
+      - name: Install backend dependencies
+        run: uv sync --frozen --group dev
 
       - name: Train offline SARIMAX models
         env:
           FREIGHTIQ_OFFLINE: '1'
-        run: uv run python models/train.py --no-backtest
+        run: uv run python train.py --no-backtest
 
       - name: Backend unit, model, and integration tests
         run: uv run pytest -v
