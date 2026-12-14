@@ -455,7 +455,7 @@ Compatibility endpoints backing `Evaluate.tsx` and `Map.tsx` using uppercase por
 
 <p align="right"><a href="#readme-top">↑ Back to top</a></p>
 
-## Time-Series and Data Health Endpoints
+## Alerts, Time-Series and Data Health Endpoints
 
 ### `GET /api/series` and `GET /api/series/metrics`
 

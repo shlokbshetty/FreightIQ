@@ -11,7 +11,7 @@ Local engineering setup, SQLite WAL cache management, snapshot seeding, SARIMAX 
   - [Toolchain and Runtime Versions](#toolchain-and-runtime-versions)
   - [Environment Configuration](#environment-configuration)
   - [Python Backend Setup](#python-backend-setup)
-  - [React Frontend Setup](#react-frontend-setup)
+  - [React Frontend and Unified Dev Server](#react-frontend-and-unified-dev-server)
 - [Database Schema and Snapshot Seeding](#database-schema-and-snapshot-seeding)
   - [SQLite WAL Cache](#sqlite-wal-cache)
   - [Cold-Boot Seeding and Refresh Scripts](#cold-boot-seeding-and-refresh-scripts)
@@ -65,7 +65,7 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 ```
 
-### React Frontend & Unified Dev Server
+### React Frontend and Unified Dev Server
 
 ```bash
 npm install
